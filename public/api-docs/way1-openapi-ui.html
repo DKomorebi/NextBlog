@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>方法一演示：OpenAPI 契约优先（Swagger UI / Redoc 双视图）</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css"
+  />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .notice {
+      padding: 10px 20px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .panel { display: none; min-height: calc(100vh - 110px); }
+    .panel.active { display: block; }
+    #swagger-panel { padding: 12px 20px 48px; }
+    #redoc-panel { background: #ffffff; }
+    .error-box {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 20px 24px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #991b1b;
+      border-radius: 10px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>NextBlog API 文档</span>
+      <span class="badge">方法一 · Design-First OpenAPI 3.0.3</span>
+    </div>
+    <div class="controls">
+      <a class="btn" href="./index.html">文档中心</a>
+      <button id="btn-swagger" class="btn active" type="button">Swagger UI 视图</button>
+      <button id="btn-redoc" class="btn" type="button">Redoc 三栏视图</button>
+      <a class="btn" href="./openapi.json" target="_blank" rel="noopener">完整 JSON</a>
+      <a class="btn" href="./openapi.yaml" target="_blank" rel="noopener">教学 YAML</a>
+    </div>
+  </header>
+
+  <div class="notice">
+    本地同源提示：通过 <code>pnpm dev</code> 访问 <code>http://localhost:3000/api-docs/way1-openapi-ui.html</code> 时，本页面与 <code>/api/*</code> 同源，内置拦截器会在执行非 GET 请求前自动调用 <code>/api/auth/session</code> 刷新并附带 <code>X-CSRF-Token</code>。
+  </div>
+
+  <main>
+    <section id="swagger-panel" class="panel active">
+      <div id="swagger-ui"></div>
+    </section>
+    <section id="redoc-panel" class="panel">
+      <div id="redoc-container"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/redoc@2.1.5/bundles/redoc.standalone.js"></script>
+  <script>
+    (function () {
+      const SPEC_URL = './openapi.json';
+      let swaggerMounted = false;
+      let redocMounted = false;
+
+      const btnSwagger = document.getElementById('btn-swagger');
+      const btnRedoc = document.getElementById('btn-redoc');
+      const swaggerPanel = document.getElementById('swagger-panel');
+      const redocPanel = document.getElementById('redoc-panel');
+
+      function showFallback(containerId, title) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML =
+          '<div class="error-box"><strong>' + title + '</strong><br />' +
+          '可能原因：当前处于离线环境无法加载 CDN 脚本，或直接以 <code>file://</code> 打开导致浏览器拦截 fetch。' +
+          '请通过 <code>pnpm dev</code> 访问 <code>http://localhost:3000/api-docs/way1-openapi-ui.html</code>。</div>';
+      }
+
+      function mountSwagger() {
+        if (swaggerMounted) return;
+        if (typeof window.SwaggerUIBundle !== 'function') {
+          showFallback('swagger-ui', '未能加载 Swagger UI 脚本');
+          return;
+        }
+        window.SwaggerUIBundle({
+          url: SPEC_URL,
+          dom_id: '#swagger-ui',
+          deepLinking: true,
+          displayRequestDuration: true,
+          withCredentials: true,
+          requestInterceptor: async function (request) {
+            try {
+              const target = new URL(request.url, window.location.origin);
+              if (target.origin !== window.location.origin || !target.pathname.startsWith('/api/')) {
+                return request;
+              }
+              request.credentials = 'same-origin';
+              const method = (request.method || 'GET').toUpperCase();
+              if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+                const res = await fetch('/api/auth/session', {
+                  credentials: 'same-origin',
+                  cache: 'no-store'
+                });
+                if (res.ok) {
+                  const session = await res.json();
+                  request.headers['X-CSRF-Token'] = session.csrf;
+                }
+              }
+            } catch (err) {
+              console.warn('CSRF 拦截器跳过：', err);
+            }
+            return request;
+          }
+        });
+        swaggerMounted = true;
+      }
+
+      function mountRedoc() {
+        if (redocMounted) return;
+        if (!window.Redoc || typeof window.Redoc.init !== 'function') {
+          showFallback('redoc-container', '未能加载 Redoc 脚本');
+          return;
+        }
+        window.Redoc.init(
+          SPEC_URL,
+          {
+            expandResponses: '200,201',
+            hideDownloadButton: false,
+            pathInMiddlePanel: true,
+            theme: {
+              colors: { primary: { main: '#2563eb' } },
+              typography: { fontSize: '14px' }
+            }
+          },
+          document.getElementById('redoc-container')
+        );
+        redocMounted = true;
+      }
+
+      function switchView(view) {
+        const isSwagger = view === 'swagger';
+        btnSwagger.classList.toggle('active', isSwagger);
+        btnRedoc.classList.toggle('active', !isSwagger);
+        swaggerPanel.classList.toggle('active', isSwagger);
+        redocPanel.classList.toggle('active', !isSwagger);
+        if (isSwagger) mountSwagger();
+        else mountRedoc();
+      }
+
+      btnSwagger.addEventListener('click', function () { switchView('swagger'); });
+      btnRedoc.addEventListener('click', function () { switchView('redoc'); });
+
+      const params = new URLSearchParams(window.location.search);
+      switchView(params.get('view') === 'redoc' ? 'redoc' : 'swagger');
+    })();
+  </script>
+</body>
+</html>

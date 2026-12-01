@@ -1,0 +1,414 @@
+openapi: 3.0.3
+info:
+  title: NextBlog API（契约优先 YAML 教学版）
+  version: 2026-12-01
+  description: |
+    基于 NextBlog Express + TypeORM 后端的核心业务契约示例。
+    - 认证方式：HttpOnly Session Cookie（fieldnotes.sid），不使用 Bearer JWT。
+    - 写请求保护：所有非 GET/HEAD/OPTIONS 请求必须同源，并携带 X-CSRF-Token。
+    - 完整 15 个接口定义见 /assets/downloads/nextblog-api-quality/openapi.json。
+
+servers:
+  - url: http://localhost:3000/api
+    description: 本地开发环境（经由 Next.js 同源代理转发至 Express）
+
+tags:
+  - name: 认证
+    description: 会话初始化、邮箱验证码发送与注册登录
+  - name: 文章
+    description: 文章检索、详情阅读与管理员乐观锁更新
+
+paths:
+  /auth/session:
+    get:
+      operationId: getSession
+      summary: 查询当前身份并初始化 CSRF 令牌
+      description: 匿名访问时 user 返回 null，同时下发或延续 Session Cookie 与 CSRF 令牌。
+      tags: [认证]
+      security: []
+      responses:
+        '200':
+          description: 返回会话状态与 CSRF 令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+
+  /auth/register/code:
+    post:
+      operationId: sendRegistrationCode
+      summary: 发送 6 位注册邮箱验证码
+      description: |
+        每 IP 每小时最多 10 次；同邮箱至少间隔 60 秒且每小时最多 5 次。
+        为防止账号枚举，已注册邮箱也返回相同提示文案，但不发送邮件。
+      tags: [认证]
+      security:
+        - sessionCookie: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  example: reader@example.com
+      responses:
+        '200':
+          description: 请求已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, retryAfter]
+                properties:
+                  message:
+                    type: string
+                    example: 若邮箱尚未注册，验证码将发送到该邮箱，5 分钟内有效；已有账号请直接登录。
+                  retryAfter:
+                    type: integer
+                    example: 60
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+  /auth/register:
+    post:
+      operationId: registerUser
+      summary: 使用邮箱验证码完成注册并自动登录
+      description: |
+        校验确认密码一致与 6 位数字验证码有效后创建普通用户，并轮换 Session 与 CSRF 令牌。
+        前端收到 201 后必须使用响应中的新 csrf 覆盖旧令牌。
+      tags: [认证]
+      security:
+        - sessionCookie: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '201':
+          description: 注册成功并建立新登录会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+
+  /articles:
+    get:
+      operationId: listArticles
+      summary: 分页查询文章摘要列表
+      description: 每页固定返回 10 条摘要，不含文章全文 content。
+      tags: [文章]
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: 关键词模糊匹配标题、摘要或正文
+          schema:
+            type: string
+            maxLength: 100
+            default: ''
+        - name: category
+          in: query
+          description: 按分类精确筛选
+          schema:
+            type: string
+            maxLength: 40
+            default: ''
+        - name: page
+          in: query
+          description: 页码，从 1 开始
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: 返回分页文章摘要
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleListResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /articles/{articleKey}:
+    put:
+      operationId: updateArticle
+      summary: 管理员更新文章（乐观锁版本控制）
+      description: |
+        仅管理员可调用。请求体必须携带当前读到的 version。
+        若数据库中的 version 已变化或文章已被删除，返回 409 冲突，前端应保留用户草稿并提示重新加载。
+      tags: [文章]
+      security:
+        - sessionCookie: []
+          csrf: []
+      parameters:
+        - name: articleKey
+          in: path
+          required: true
+          description: 文章 UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleUpdateInput'
+      responses:
+        '200':
+          description: 更新成功，返回递增版本号后的完整文章
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Article'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: fieldnotes.sid
+      description: Express Session Cookie（HttpOnly，由浏览器同源自动携带）
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: 来自 GET /api/auth/session 或登录/注册响应的随机 CSRF 令牌
+
+  schemas:
+    PublicUser:
+      type: object
+      required: [id, username, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          example: 木漏れ日
+        email:
+          type: string
+          format: email
+          example: reader@example.com
+        role:
+          type: string
+          enum: [user, admin]
+
+    SessionResponse:
+      type: object
+      required: [user, csrf]
+      properties:
+        user:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PublicUser'
+        csrf:
+          type: string
+          description: 64 位十六进制随机令牌
+          example: 9f1c2e7b4a0d8f3c6e1b2a9d4c7f0e8a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e
+
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required: [email, username, password, confirmPassword, verificationCode]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          description: 服务端自动 trim 并转小写
+          example: reader@example.com
+        username:
+          type: string
+          minLength: 2
+          maxLength: 40
+          example: 新读者
+        password:
+          type: string
+          minLength: 10
+          maxLength: 72
+          description: UTF-8 编码后不超过 72 字节（bcrypt 截断上限）
+          example: StrongPass-2026
+        confirmPassword:
+          type: string
+          minLength: 10
+          maxLength: 72
+          description: 必须与 password 完全一致
+          example: StrongPass-2026
+        verificationCode:
+          type: string
+          pattern: '^\d{6}$'
+          description: 6 位数字字符串（保留前导零）
+          example: '042819'
+
+    ArticleSummary:
+      type: object
+      required: [id, slug, title, excerpt, category, createdAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          example: learning-typeorm
+        title:
+          type: string
+          example: TypeORM 实体与事务实践
+        excerpt:
+          type: string
+          example: 介绍 NextBlog 如何设计文章与评论实体。
+        category:
+          type: string
+          example: 后端工程
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+          example: 1
+
+    Article:
+      allOf:
+        - $ref: '#/components/schemas/ArticleSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: string
+              description: Markdown 格式文章正文
+
+    ArticleListResponse:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArticleSummary'
+        total:
+          type: integer
+          example: 24
+        page:
+          type: integer
+          example: 1
+        pageSize:
+          type: integer
+          enum: [10]
+
+    ArticleUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [title, slug, excerpt, category, content, version]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        slug:
+          type: string
+          pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+          maxLength: 120
+        excerpt:
+          type: string
+          maxLength: 500
+        category:
+          type: string
+          minLength: 1
+          maxLength: 40
+        content:
+          type: string
+          minLength: 1
+          maxLength: 200000
+        version:
+          type: integer
+          minimum: 1
+          description: 编辑前读取到的文章版本号，用于乐观锁校验
+
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: 输入不符合要求
+        details:
+          type: array
+          items:
+            type: string
+          description: 仅 400 Zod 参数校验失败时返回
+
+  responses:
+    ValidationError:
+      description: 请求参数或请求体校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: 未登录
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: 来源非法、CSRF 校验失败或权限不足
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ConflictError:
+      description: 资源唯一键冲突或乐观锁版本过期
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimitError:
+      description: 请求频率超过限流阈值
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailableError:
+      description: 邮件服务不可用或投递失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>方法三演示：文档即代码（零依赖静态接口文档门户）</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --get-bg: #dcfce7; --get-fg: #166534;
+      --post-bg: #dbeafe; --post-fg: #1d4ed8;
+      --put-bg: #fef3c7; --put-fg: #92400e;
+      --del-bg: #fee2e2; --del-fg: #b91c1c;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-soft: #134e4a;
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --get-bg: #064e3b; --get-fg: #6ee7b7;
+      --post-bg: #1e3a8a; --post-fg: #93c5fd;
+      --put-bg: #78350f; --put-fg: #fcd34d;
+      --del-bg: #7f1d1d; --del-fg: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+    }
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .search-box {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .filter-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-group-title {
+      margin: 10px 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .nav-item {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .nav-item:hover { background: var(--surface-alt); }
+    .nav-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .nav-item .title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .method {
+      display: inline-block;
+      min-width: 48px;
+      text-align: center;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      flex-shrink: 0;
+    }
+    .method.GET { background: var(--get-bg); color: var(--get-fg); }
+    .method.POST { background: var(--post-bg); color: var(--post-fg); }
+    .method.PUT { background: var(--put-bg); color: var(--put-fg); }
+    .method.DELETE { background: var(--del-bg); color: var(--del-fg); }
+
+    .content {
+      padding: 28px 36px 64px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .path-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .auth-pill {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin: 16px 0;
+    }
+    .card h3 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+    .callout {
+      padding: 12px 14px;
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 8px 8px 0;
+      font-size: 13.5px;
+      margin: 14px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 9px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: var(--surface-alt);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    .tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .tab-list { display: flex; gap: 6px; }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      font-weight: 600;
+    }
+    .copy-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .content { padding: 20px 16px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>NextBlog Markdown 门户</h1>
+        <button id="theme-toggle" class="theme-btn" type="button">深色</button>
+      </div>
+      <input id="search-input" class="search-box" type="search" placeholder="搜索路径、标题、状态码..." />
+      <div class="filters" id="method-filters">
+        <button class="filter-chip active" data-method="ALL" type="button">全部</button>
+        <button class="filter-chip" data-method="GET" type="button">GET</button>
+        <button class="filter-chip" data-method="POST" type="button">POST</button>
+        <button class="filter-chip" data-method="PUT" type="button">PUT</button>
+        <button class="filter-chip" data-method="DELETE" type="button">DELETE</button>
+      </div>
+      <nav id="nav-list" aria-label="接口目录"></nav>
+    </aside>
+
+    <main class="content" id="doc-viewer"></main>
+  </div>
+
+  <script>
+    (function () {
+      // 文档即代码（Docs-as-Code）：核心接口契约数据，可由 Markdown Front Matter 或构建脚本生成
+      const API_DOCS = [
+        {
+          id: 'get-session',
+          group: '认证与会话',
+          method: 'GET',
+          path: '/api/auth/session',
+          title: '查询当前身份并初始化 CSRF',
+          auth: '公开（匿名也会建立 Session）',
+          summary: '前端进入页面后首先调用此接口。未登录时 user 为 null，但仍会返回随机 csrf 令牌并通过 Set-Cookie 建立匿名会话。',
+          workflowNote: '所有 POST / PUT / DELETE 写请求都依赖这一步建立的 Session Cookie 与 csrf 令牌。登录或注册成功后会轮换新令牌，前端需及时覆盖旧值。',
+          params: [],
+          responseFields: [
+            { name: 'user', type: 'PublicUser | null', required: '是', desc: '当前已登录用户信息，未登录时为 null' },
+            { name: 'csrf', type: 'string', required: '是', desc: '64 位十六进制随机字符串，后续写请求放在 X-CSRF-Token 头中' }
+          ],
+          errors: [
+            { code: '500', reason: 'Session 存储（PostgreSQL）不可用', action: '检查数据库连接与 sessions 表迁移' }
+          ],
+          examples: {
+            curl: 'curl -i -c cookies.txt http://localhost:3000/api/auth/session',
+            fetch: "const res = await fetch('/api/auth/session', {\n  credentials: 'same-origin',\n  cache: 'no-store'\n});\nconst { user, csrf } = await res.json();",
+            response: '{\n  "user": null,\n  "csrf": "9f1c2e7b4a0d8f3c6e1b2a9d4c7f0e8a..."\n}'
+          }
+        },
+        {
+          id: 'send-code',
+          group: '认证与会话',
+          method: 'POST',
+          path: '/api/auth/register/code',
+          title: '发送 6 位邮箱验证码',
+          auth: '匿名 Session + Origin + X-CSRF-Token',
+          summary: '向指定邮箱发送 6 位数字验证码（5 分钟内有效）。为避免账号枚举，已注册邮箱也返回相同的 200 提示但不会真实发信。',
+          workflowNote: '限流策略：单 IP 每小时最多 10 次；同邮箱至少间隔 60 秒且每小时最多 5 次。前端可使用 retryAfter 渲染倒计时按钮。',
+          params: [
+            { in: 'body', name: 'email', type: 'string (email)', required: '是', desc: '最长 255 字符，服务端自动 trim 并转小写' }
+          ],
+          responseFields: [
+            { name: 'message', type: 'string', required: '是', desc: '统一的脱敏提示文案，不泄露邮箱是否已注册' },
+            { name: 'retryAfter', type: 'number', required: '是', desc: '建议前端倒计时秒数（固定 60）' }
+          ],
+          errors: [
+            { code: '400', reason: '邮箱格式非法或包含多余字段（Zod strict）', action: '读取 details 数组并在表单对应字段高亮提示' },
+            { code: '403', reason: 'Origin 不匹配或 X-CSRF-Token 缺失/过期', action: '重新请求 GET /api/auth/session 刷新令牌后重试' },
+            { code: '429', reason: '触发 IP 或同邮箱频率限制', action: '禁用发送按钮并提示用户稍后再试' },
+            { code: '503', reason: 'SMTP 邮件服务配置缺失或投递失败', action: '提示邮件服务暂时不可用并检查后端日志' }
+          ],
+          examples: {
+            curl: "curl -X POST http://localhost:3000/api/auth/register/code \\\n  -b cookies.txt \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-CSRF-Token: <YOUR_CSRF>' \\\n  -d '{\"email\":\"reader@example.com\"}'",
+            fetch: "await fetch('/api/auth/register/code', {\n  method: 'POST',\n  credentials: 'same-origin',\n  headers: {\n    'Content-Type': 'application/json',\n    'X-CSRF-Token': csrf\n  },\n  body: JSON.stringify({ email: 'reader@example.com' })\n});",
+            response: '{\n  "message": "若邮箱尚未注册，验证码将发送到该邮箱，5 分钟内有效；已有账号请直接登录。",\n  "retryAfter": 60\n}'
+          }
+        },
+        {
+          id: 'register',
+          group: '认证与会话',
+          method: 'POST',
+          path: '/api/auth/register',
+          title: '验证码注册并自动登录',
+          auth: '匿名 Session + Origin + X-CSRF-Token',
+          summary: '校验邮箱验证码与密码一致性，在 PostgreSQL 事务中创建普通用户，并重新生成 Session（防止会话固定攻击）返回新 CSRF。',
+          workflowNote: 'verificationCode 必须按 6 位字符串传递以保留前导零（如 "042819"）；密码 UTF-8 字节长度不得超过 72 字节（bcrypt 上限）。',
+          params: [
+            { in: 'body', name: 'email', type: 'string (email)', required: '是', desc: '注册邮箱，需与发码邮箱一致' },
+            { in: 'body', name: 'username', type: 'string', required: '是', desc: '昵称，trim 后长度 2..40' },
+            { in: 'body', name: 'password', type: 'string', required: '是', desc: '长度 10..72 且 UTF-8 不超过 72 字节' },
+            { in: 'body', name: 'confirmPassword', type: 'string', required: '是', desc: '必须与 password 完全一致' },
+            { in: 'body', name: 'verificationCode', type: 'string (/^\\d{6}$/)', required: '是', desc: '6 位数字字符串验证码' }
+          ],
+          responseFields: [
+            { name: 'user', type: 'PublicUser', required: '是', desc: '新建用户的 id、username、email、role（固定为 user）' },
+            { name: 'csrf', type: 'string', required: '是', desc: '轮换后的新 CSRF 令牌，必须替换客户端缓存' }
+          ],
+          errors: [
+            { code: '400', reason: '字段不合规、两次密码不一致、验证码错误或已过期', action: '不创建账号，展示具体错误原因' },
+            { code: '409', reason: '邮箱已被其他账号占用', action: '引导用户前往登录页' },
+            { code: '429', reason: '15 分钟内认证尝试超过 30 次', action: '展示限流提示' }
+          ],
+          examples: {
+            curl: "curl -X POST http://localhost:3000/api/auth/register \\\n  -b cookies.txt -c cookies.txt \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-CSRF-Token: <YOUR_CSRF>' \\\n  -d '{\"email\":\"reader@example.com\",\"username\":\"读者\",\"password\":\"StrongPass-2026\",\"confirmPassword\":\"StrongPass-2026\",\"verificationCode\":\"042819\"}'",
+            fetch: "const res = await fetch('/api/auth/register', {\n  method: 'POST',\n  credentials: 'same-origin',\n  headers: {\n    'Content-Type': 'application/json',\n    'X-CSRF-Token': csrf\n  },\n  body: JSON.stringify(formValues)\n});\n// 201 成功后用 data.csrf 更新本地令牌",
+            response: '{\n  "user": {\n    "id": "b6d9f3a0-2f85-4c29-8a6c-1b03c92b01aa",\n    "username": "读者",\n    "email": "reader@example.com",\n    "role": "user"\n  },\n  "csrf": "a7b4c9e1..."\n}'
+          }
+        },
+        {
+          id: 'list-articles',
+          group: '文章管理',
+          method: 'GET',
+          path: '/api/articles',
+          title: '分页查询文章摘要',
+          auth: '公开',
+          summary: '按关键词与分类筛选文章列表，每页固定 10 条。为减少首页传输体积，列表仅返回摘要 ArticleSummary，不含全文 content。',
+          workflowNote: '首页卡片不要尝试读取 item.content；点击进入详情页后再调用 GET /api/articles/:slug 拉取正文。',
+          params: [
+            { in: 'query', name: 'q', type: 'string', required: '否', desc: '搜索词，最长 100 字符，模糊匹配标题/摘要/正文' },
+            { in: 'query', name: 'category', type: 'string', required: '否', desc: '分类名精确筛选，最长 40 字符' },
+            { in: 'query', name: 'page', type: 'integer', required: '否', desc: '页码，默认 1，必须为 >= 1 的整数' }
+          ],
+          responseFields: [
+            { name: 'items', type: 'ArticleSummary[]', required: '是', desc: '当前页文章摘要数组（含 id/slug/title/excerpt/category/version）' },
+            { name: 'total', type: 'number', required: '是', desc: '符合条件的总文章数' },
+            { name: 'page', type: 'number', required: '是', desc: '当前页码' },
+            { name: 'pageSize', type: 'number', required: '是', desc: '固定为 10' }
+          ],
+          errors: [
+            { code: '400', reason: 'page 非正整数或 q/category 超过长度上限', action: '重置分页参数为第 1 页' }
+          ],
+          examples: {
+            curl: "curl 'http://localhost:3000/api/articles?q=TypeORM&page=1'",
+            fetch: "const res = await fetch('/api/articles?q=TypeORM&page=1');\nconst { items, total, page, pageSize } = await res.json();",
+            response: '{\n  "items": [\n    {\n      "id": "4e6f2c10-...",\n      "slug": "learning-typeorm",\n      "title": "TypeORM 实体与事务实践",\n      "excerpt": "介绍 NextBlog 如何设计文章与评论实体。",\n      "category": "后端工程",\n      "version": 2\n    }\n  ],\n  "total": 1,\n  "page": 1,\n  "pageSize": 10\n}'
+          }
+        },
+        {
+          id: 'update-article',
+          group: '文章管理',
+          method: 'PUT',
+          path: '/api/articles/{id}',
+          title: '管理员更新文章（乐观锁）',
+          auth: '管理员 Session + Origin + X-CSRF-Token',
+          summary: '根据文章 UUID 更新文章内容。后端通过 WHERE id = :id AND version = :version 原子递增版本号，防止多人同时编辑互相覆盖。',
+          workflowNote: '收到 409 冲突时，切勿自动重试覆盖！前端应当保留管理员当前编辑框中的草稿，提示其先重新加载最新版本并手工合并。',
+          params: [
+            { in: 'path', name: 'id', type: 'string (uuid)', required: '是', desc: '文章 UUID（注意：详情读用 slug，更新和删除用 UUID）' },
+            { in: 'body', name: 'title / slug / excerpt / category / content', type: 'string', required: '是', desc: '完整文章表单字段，严格校验不允许额外属性' },
+            { in: 'body', name: 'version', type: 'integer (>=1)', required: '是', desc: '进入编辑页时读取到的旧版本号' }
+          ],
+          responseFields: [
+            { name: 'id / slug / title / content ...', type: 'Article', required: '是', desc: '更新后的完整文章实体，version 已加 1' }
+          ],
+          errors: [
+            { code: '401', reason: '未登录', action: '跳转登录页' },
+            { code: '403', reason: '非管理员角色，或 Origin/CSRF 校验失败', action: '区分提示权限不足或刷新令牌' },
+            { code: '409', reason: 'version 已过期、文章已删除或 slug 与其他文章重复', action: '保留用户草稿，提示重新加载文章比对差异' }
+          ],
+          examples: {
+            curl: "curl -X PUT http://localhost:3000/api/articles/4e6f2c10-1111-4222-8333-444455556666 \\\n  -b cookies.txt \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-CSRF-Token: <ADMIN_CSRF>' \\\n  -d '{\"title\":\"新标题\",\"slug\":\"learning-typeorm\",\"excerpt\":\"新摘要\",\"category\":\"后端工程\",\"content\":\"# 正文\",\"version\":2}'",
+            fetch: "const res = await fetch(`/api/articles/${article.id}`, {\n  method: 'PUT',\n  credentials: 'same-origin',\n  headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },\n  body: JSON.stringify({ ...draft, version: article.version })\n});\nif (res.status === 409) {\n  alert('文章已被其他人修改，请先复制保留当前草稿并刷新');\n}",
+            response: '{\n  "id": "4e6f2c10-1111-4222-8333-444455556666",\n  "slug": "learning-typeorm",\n  "title": "新标题",\n  "version": 3\n}'
+          }
+        },
+        {
+          id: 'delete-comment',
+          group: '评论交互',
+          method: 'DELETE',
+          path: '/api/comments/{id}',
+          title: '删除评论（作者或管理员）',
+          auth: '已登录 Session + Origin + X-CSRF-Token',
+          summary: '删除指定 UUID 的评论。后端校验评论存在性以及当前账号是否为评论作者本人或管理员，成功后返回 204 No Content。',
+          workflowNote: '204 响应没有响应体，前端不要调用 res.json()，只需判断 res.status === 204 后刷新评论列表即可。',
+          params: [
+            { in: 'path', name: 'id', type: 'string (uuid)', required: '是', desc: '评论 UUID' }
+          ],
+          responseFields: [
+            { name: '(无响应体)', type: '204 No Content', required: '-', desc: '删除成功不返回 JSON' }
+          ],
+          errors: [
+            { code: '401', reason: '未登录', action: '提示先登录' },
+            { code: '403', reason: '尝试删除他人评论（非管理员）或 CSRF 无效', action: '提示仅可删除自己的评论' },
+            { code: '404', reason: '评论不存在或已被删除', action: '同步移除前端该条评论卡片' }
+          ],
+          examples: {
+            curl: "curl -i -X DELETE http://localhost:3000/api/comments/9a8b7c6d-1111-4222-8333-444455556666 \\\n  -b cookies.txt \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'X-CSRF-Token: <USER_CSRF>'",
+            fetch: "const res = await fetch(`/api/comments/${commentId}`, {\n  method: 'DELETE',\n  credentials: 'same-origin',\n  headers: { 'X-CSRF-Token': csrf }\n});\nif (res.status === 204) reloadComments();",
+            response: 'HTTP/1.1 204 No Content'
+          }
+        }
+      ];
+
+      let state = {
+        keyword: '',
+        method: 'ALL',
+        activeId: API_DOCS[0].id,
+        activeTab: 'curl'
+      };
+
+      const navList = document.getElementById('nav-list');
+      const viewer = document.getElementById('doc-viewer');
+      const searchInput = document.getElementById('search-input');
+      const filterBar = document.getElementById('method-filters');
+      const themeBtn = document.getElementById('theme-toggle');
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getFilteredDocs() {
+        const kw = state.keyword.trim().toLowerCase();
+        return API_DOCS.filter(function (doc) {
+          const matchMethod = state.method === 'ALL' || doc.method === state.method;
+          if (!matchMethod) return false;
+          if (!kw) return true;
+          const haystack = [
+            doc.group, doc.method, doc.path, doc.title, doc.summary,
+            doc.errors.map(function (e) { return e.code + ' ' + e.reason; }).join(' ')
+          ].join(' ').toLowerCase();
+          return haystack.indexOf(kw) !== -1;
+        });
+      }
+
+      function renderNav() {
+        const docs = getFilteredDocs();
+        if (!docs.length) {
+          navList.innerHTML = '<div class="empty">没有匹配的接口</div>';
+          return;
+        }
+        if (!docs.some(function (d) { return d.id === state.activeId; })) {
+          state.activeId = docs[0].id;
+        }
+        const groups = {};
+        docs.forEach(function (d) {
+          if (!groups[d.group]) groups[d.group] = [];
+          groups[d.group].push(d);
+        });
+        let html = '';
+        Object.keys(groups).forEach(function (groupName) {
+          html += '<div class="nav-group-title">' + escapeHtml(groupName) + '</div>';
+          groups[groupName].forEach(function (doc) {
+            const activeClass = doc.id === state.activeId ? ' active' : '';
+            html +=
+              '<button class="nav-item' + activeClass + '" data-id="' + doc.id + '" type="button">' +
+              '<span class="method ' + doc.method + '">' + doc.method + '</span>' +
+              '<span class="title">' + escapeHtml(doc.title) + '</span>' +
+              '</button>';
+          });
+        });
+        navList.innerHTML = html;
+      }
+
+      function renderViewer() {
+        const doc = API_DOCS.find(function (d) { return d.id === state.activeId; });
+        if (!doc) return;
+
+        const paramsHtml = doc.params.length
+          ? '<table><thead><tr><th>位置</th><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody>' +
+            doc.params.map(function (p) {
+              return '<tr><td><code>' + escapeHtml(p.in) + '</code></td>' +
+                '<td><code>' + escapeHtml(p.name) + '</code></td>' +
+                '<td><code>' + escapeHtml(p.type) + '</code></td>' +
+                '<td>' + escapeHtml(p.required) + '</td>' +
+                '<td>' + escapeHtml(p.desc) + '</td></tr>';
+            }).join('') +
+            '</tbody></table>'
+          : '<p style="margin:0;color:var(--muted);font-size:13.5px;">该接口无需请求参数或请求体。</p>';
+
+        const respHtml =
+          '<table><thead><tr><th>字段</th><th>类型</th><th>必返</th><th>说明</th></tr></thead><tbody>' +
+          doc.responseFields.map(function (r) {
+            return '<tr><td><code>' + escapeHtml(r.name) + '</code></td>' +
+              '<td><code>' + escapeHtml(r.type) + '</code></td>' +
+              '<td>' + escapeHtml(r.required) + '</td>' +
+              '<td>' + escapeHtml(r.desc) + '</td></tr>';
+          }).join('') +
+          '</tbody></table>';
+
+        const errHtml =
+          '<table><thead><tr><th>状态码</th><th>触发场景</th><th>前端处理建议</th></tr></thead><tbody>' +
+          doc.errors.map(function (e) {
+            return '<tr><td><code>' + escapeHtml(e.code) + '</code></td>' +
+              '<td>' + escapeHtml(e.reason) + '</td>' +
+              '<td>' + escapeHtml(e.action) + '</td></tr>';
+          }).join('') +
+          '</tbody></table>';
+
+        const codeContent = doc.examples[state.activeTab] || '';
+
+        viewer.innerHTML =
+          '<div class="meta-bar">' +
+            '<span class="method ' + doc.method + '">' + doc.method + '</span>' +
+            '<code class="path-code">' + escapeHtml(doc.path) + '</code>' +
+            '<span class="auth-pill">鉴权：' + escapeHtml(doc.auth) + '</span>' +
+          '</div>' +
+          '<h2 style="margin:6px 0 8px;">' + escapeHtml(doc.title) + '</h2>' +
+          '<p style="margin:0 0 12px;color:var(--muted);">' + escapeHtml(doc.summary) + '</p>' +
+          '<div class="callout"><strong>业务联调提示：</strong>' + escapeHtml(doc.workflowNote) + '</div>' +
+          '<section class="card"><h3>1. 请求参数</h3>' + paramsHtml + '</section>' +
+          '<section class="card"><h3>2. 成功响应字段</h3>' + respHtml + '</section>' +
+          '<section class="card"><h3>3. 错误码与处理约定</h3>' + errHtml + '</section>' +
+          '<section class="card">' +
+            '<div class="tabs">' +
+              '<div class="tab-list">' +
+                '<button class="tab-btn' + (state.activeTab === 'curl' ? ' active' : '') + '" data-tab="curl" type="button">cURL</button>' +
+                '<button class="tab-btn' + (state.activeTab === 'fetch' ? ' active' : '') + '" data-tab="fetch" type="button">Fetch (JS)</button>' +
+                '<button class="tab-btn' + (state.activeTab === 'response' ? ' active' : '') + '" data-tab="response" type="button">响应示例</button>' +
+              '</div>' +
+              '<button class="copy-btn" id="copy-code" type="button">复制代码</button>' +
+            '</div>' +
+            '<pre><code id="code-output">' + escapeHtml(codeContent) + '</code></pre>' +
+          '</section>';
+      }
+
+      navList.addEventListener('click', function (e) {
+        const btn = e.target.closest('.nav-item');
+        if (!btn) return;
+        state.activeId = btn.getAttribute('data-id');
+        renderNav();
+        renderViewer();
+      });
+
+      viewer.addEventListener('click', function (e) {
+        const tabBtn = e.target.closest('.tab-btn');
+        if (tabBtn) {
+          state.activeTab = tabBtn.getAttribute('data-tab');
+          renderViewer();
+          return;
+        }
+        if (e.target && e.target.id === 'copy-code') {
+          const codeEl = document.getElementById('code-output');
+          if (!codeEl) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(codeEl.textContent).then(function () {
+              e.target.textContent = '已复制';
+              setTimeout(function () { e.target.textContent = '复制代码'; }, 1400);
+            });
+          }
+        }
+      });
+
+      searchInput.addEventListener('input', function (e) {
+        state.keyword = e.target.value;
+        renderNav();
+        renderViewer();
+      });
+
+      filterBar.addEventListener('click', function (e) {
+        const chip = e.target.closest('.filter-chip');
+        if (!chip) return;
+        state.method = chip.getAttribute('data-method');
+        Array.prototype.forEach.call(filterBar.querySelectorAll('.filter-chip'), function (el) {
+          el.classList.toggle('active', el === chip);
+        });
+        renderNav();
+        renderViewer();
+      });
+
+      themeBtn.addEventListener('click', function () {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        themeBtn.textContent = isDark ? '深色' : '浅色';
+      });
+
+      renderNav();
+      renderViewer();
+    })();
+  </script>
+</body>
+</html>

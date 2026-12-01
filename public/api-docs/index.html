@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NextBlog 本地接口文档中心（三种写法演示）</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 20px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    .sub { margin: 0 0 28px; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #f0fdfa;
+      color: var(--accent);
+    }
+    .card h2 { margin: 10px 0 6px; font-size: 17px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--surface);
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .foot {
+      margin-top: 28px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>NextBlog 接口文档中心（3 种写法演示）</h1>
+    <p class="sub">
+      与 NextBlog 本地服务（<code>http://localhost:3000</code>）同源运行，可直接浏览全部 15 个接口契约或使用内置 CSRF 拦截器进行同源联调。
+    </p>
+
+    <div class="grid">
+      <section class="card">
+        <div>
+          <span class="tag">方法一 · Design-First</span>
+          <h2>OpenAPI 契约 + Swagger UI / Redoc</h2>
+          <p>先定规范再开发。支持一键切换 Swagger UI（带同源 CSRF 调试拦截器）与 Redoc 三栏阅读视图。</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./way1-openapi-ui.html">打开 Swagger UI</a>
+          <a class="btn" href="./way1-openapi-ui.html?view=redoc">打开 Redoc</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <div>
+          <span class="tag">方法二 · Code-First</span>
+          <h2>Zod 自动生成 + Scalar 现代文档页</h2>
+          <p>以 Express + Zod Schema 为单一事实来源，通过 Scalar 提供 Ctrl/Cmd+K 搜索、深浅色主题与多语言请求代码生成。</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./way2-code-first-scalar.html">打开 Scalar 页面</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <div>
+          <span class="tag">方法三 · Docs-as-Code</span>
+          <h2>Markdown 契约 + 零依赖静态门户</h2>
+          <p>纯原生 HTML/CSS/JS 实现，不依赖任何外部 CDN，离线双击也能搜索接口、筛选方法并一键复制 cURL / Fetch。</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="./way3-markdown-portal.html">打开离线门户</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot">
+      <strong>原始规范文件：</strong>
+      <a href="./openapi.json" target="_blank" rel="noopener">完整 openapi.json（15 个接口）</a> ·
+      <a href="./openapi.yaml" target="_blank" rel="noopener">教学版 openapi.yaml</a><br />
+      <strong>配套文档目录：</strong>仓库内 <code>docs/api-docs/</code>（包含 5 篇分章节教程与完整 Markdown 接口手册）。
+    </div>
+  </div>
+</body>
+</html>

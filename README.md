@@ -58,6 +58,8 @@ pnpm build
 
 ## 文档
 
+- **[接口文档三种写法教程与契约归档](docs/api-docs/00-guide.md)**：包含 15 个接口完整 [OpenAPI JSON](docs/api-docs/openapi.json)、[教学版 YAML](docs/api-docs/openapi.yaml)、[Markdown 接口手册](docs/api-docs/markdown-api-handbook.md) 及 3 套本地可同源访问页面（启动 `pnpm dev` 后访问 `http://localhost:3000/api-docs/`）。
+
 - **[从零到逐方法：22 篇详细教程](docs/from-zero/00-guide.md)**：搭建顺序、所有页面事件与方法、Express 语法、TypeORM、注册邮箱事务、DDD 边界和完整源码，以此作为最新主学习路线。
 
 - [注册与邮箱验证](docs/07-注册与邮箱验证.md)：确认密码、React 事件、SMTP、验证码事务、配置与测试。
