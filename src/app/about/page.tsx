@@ -1,10 +1,11 @@
 export const metadata = { title: "关于拾页" };
+
 export default function About() {
   return (
-    <div className="reading">
-      <section className="intro">
-        <h1>让想法，慢慢生长。</h1>
-        <p>拾页，是一个安放文字的小地方。</p>
+    <div className="mx-auto mt-[25px] max-w-[740px] md:my-[15px]">
+      <section className="pt-10 pb-6 md:pt-[60px] md:pb-[44px]">
+        <h1 className="m-0 mb-6">让想法，慢慢生长。</h1>
+        <p className="text-muted">拾页，是一个安放文字的小地方。</p>
       </section>
       <div className="markdown">
         <p>

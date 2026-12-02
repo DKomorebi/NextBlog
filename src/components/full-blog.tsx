@@ -32,6 +32,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
+
 type User = {
   id: string;
   username: string;
@@ -56,6 +57,16 @@ type Comment = {
   content: string;
   createdAt: string;
 };
+
+const navLinkClass =
+  "inline-flex items-center gap-[5px] text-muted md:gap-2 [&_svg]:opacity-75";
+const fieldLabelClass = "block text-sm";
+const textInputClass = "input mt-[7px] h-[46px] w-full text-[15px]";
+const metaRowClass =
+  "flex flex-wrap items-center gap-3 text-[13px] text-muted md:gap-4";
+const panelCardClass =
+  "card rounded-[18px] border border-base-300 bg-base-100 p-9 shadow-none";
+
 async function api<T>(
   path: string,
   method = "GET",
@@ -78,6 +89,7 @@ async function api<T>(
     throw new Error(data.details?.join("；") || data.message || "请求失败");
   return data;
 }
+
 const Context = createContext<{
   session: Session;
   loading: boolean;
@@ -91,6 +103,7 @@ const Context = createContext<{
   refresh: async () => {},
   setSession: () => {},
 });
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ user: null, csrf: "" }),
     [loading, setLoading] = useState(true),
@@ -114,19 +127,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
+
 const date = (s: string) =>
   new Date(s).toLocaleDateString("zh-CN", {
     year: "numeric",
     month: "long",
     day: "numeric",
   });
+
 function ErrorMessage({ message }: { message: string }) {
   return message ? (
-    <p className="alert alert-error" role="alert">
+    <p
+      className="alert alert-error my-[18px] block text-sm shadow-none"
+      role="alert"
+    >
       {message}
     </p>
   ) : null;
 }
+
 export function Header() {
   const { session, loading, refresh } = useContext(Context);
   const [error, setError] = useState("");
@@ -140,30 +159,36 @@ export function Header() {
     }
   }
   return (
-    <header className="site-header">
-      <div className="navbar header-inner">
-        <Link className="brand" href="/">
+    <header className="bg-base-100">
+      <div className="navbar relative mx-auto min-h-[84px] max-w-[1120px] flex-wrap justify-between gap-4 p-[22px] md:min-h-[100px] md:gap-6 md:px-8 md:py-7">
+        <Link
+          className="font-serif text-[27px] tracking-[0.12em] text-base-content no-underline hover:no-underline md:text-[30px]"
+          href="/"
+        >
           拾页
         </Link>
-        <nav aria-label="主导航">
-          <Link href="/" className="nav-item">
+        <nav
+          aria-label="主导航"
+          className="flex w-full flex-wrap items-center gap-3.5 text-sm md:w-auto md:gap-7"
+        >
+          <Link href="/" className={navLinkClass}>
             <BookOpen size={16} aria-hidden="true" />
             文章
           </Link>
-          <Link href="/archive" className="nav-item">
+          <Link href="/archive" className={navLinkClass}>
             <Archive size={16} aria-hidden="true" />
             归档
           </Link>
-          <Link href="/weather" className="nav-item">
+          <Link href="/weather" className={navLinkClass}>
             <CloudSun size={16} aria-hidden="true" />
             天气
           </Link>
-          <Link href="/about" className="nav-item">
+          <Link href="/about" className={navLinkClass}>
             <UserRound size={16} aria-hidden="true" />
             关于
           </Link>
           {session.user?.role === "admin" && (
-            <Link href="/admin" className="nav-item">
+            <Link href="/admin" className={navLinkClass}>
               <Settings2 size={16} aria-hidden="true" />
               管理
             </Link>
@@ -172,14 +197,22 @@ export function Header() {
             <span>加载中</span>
           ) : session.user ? (
             <>
-              <span className="username">{session.user.username}</span>
-              <button className="btn btn-ghost btn-sm" onClick={logout}>
+              <span className="max-w-[110px] truncate">
+                {session.user.username}
+              </span>
+              <button
+                className="btn btn-ghost btn-sm font-medium"
+                onClick={logout}
+              >
                 <LogOut size={16} aria-hidden="true" />
                 退出
               </button>
             </>
           ) : (
-            <Link className="btn btn-ghost btn-sm nav-login" href="/login">
+            <Link
+              className="btn btn-ghost btn-sm font-medium text-muted"
+              href="/login"
+            >
               <UserRound size={16} aria-hidden="true" />
               登录 / 注册
             </Link>
@@ -191,6 +224,7 @@ export function Header() {
     </header>
   );
 }
+
 export function Markdown({ content }: { content: string }) {
   return (
     <div className="markdown">
@@ -213,7 +247,9 @@ export function Markdown({ content }: { content: string }) {
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <span>[图片地址不支持]</span>
+              <span className="block border border-dashed border-base-300 p-4 text-sm">
+                [图片地址不支持]
+              </span>
             ),
         }}
       >
@@ -222,6 +258,7 @@ export function Markdown({ content }: { content: string }) {
     </div>
   );
 }
+
 export function ArticleList({
   archive = false,
   manage = false,
@@ -283,7 +320,7 @@ export function ArticleList({
   if (manage && loading) return <p>正在验证身份…</p>;
   if (manage && session.user?.role !== "admin")
     return (
-      <section className="card panel">
+      <section className={panelCardClass}>
         <h1>仅管理员可管理文章</h1>
         <Link href="/login">登录账号</Link>
       </section>
@@ -293,25 +330,31 @@ export function ArticleList({
       {!manage && !archive ? (
         <HomeHero />
       ) : (
-        <section className="intro">
-          <h1>{manage ? "文章管理" : "文章归档"}</h1>
+        <section className="pt-10 pb-6 md:pt-[60px] md:pb-[44px]">
+          <h1 className="m-0 mb-6">{manage ? "文章管理" : "文章归档"}</h1>
           {manage && (
-            <Link className="btn btn-primary" href="/admin/new">
+            <Link className="btn btn-primary font-medium" href="/admin/new">
               <Plus size={17} aria-hidden="true" />
               写一篇文章
             </Link>
           )}
         </section>
       )}
-      <div id="articles" className="section-heading">
-        <h2>{manage ? "所有文章" : archive ? "全部文章" : "最新文章"}</h2>
+      <div id="articles" className="mb-5 scroll-mt-6 md:mb-6">
+        <h2 className="m-0 text-2xl">
+          {manage ? "所有文章" : archive ? "全部文章" : "最新文章"}
+        </h2>
       </div>
-      <div className="list-toolbar">
-        <label className="search">
-          <Search className="search-icon" size={18} aria-hidden="true" />
+      <div className="mb-[30px] flex flex-wrap items-center gap-3.5 md:flex-nowrap">
+        <label className="relative block min-w-[170px] flex-1 text-sm">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-muted"
+            size={18}
+            aria-hidden="true"
+          />
           <span className="sr-only">搜索文章</span>
           <input
-            className="input"
+            className="input m-0 h-[46px] w-full bg-transparent pl-[42px] text-[15px]"
             placeholder="搜索文章或正文…"
             value={q}
             onChange={(e) => {
@@ -320,10 +363,10 @@ export function ArticleList({
             }}
           />
         </label>
-        <label>
+        <label className="block flex-1 text-sm md:flex-none">
           <span className="sr-only">分类</span>
           <select
-            className="select"
+            className="select h-[46px] w-full min-w-[140px] bg-transparent text-[15px]"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -340,7 +383,7 @@ export function ArticleList({
       <ErrorMessage message={error} />
       {error && (
         <button
-          className="btn btn-ghost btn-sm"
+          className="btn btn-ghost btn-sm font-medium"
           onClick={() => setRevision((n) => n + 1)}
         >
           重新加载
@@ -350,11 +393,11 @@ export function ArticleList({
         {busy ? "正在翻开书页…" : `${total} 篇文章`}
       </p>
       {!busy && !error && !items.length && (
-        <div className="empty">
+        <div className="px-4 py-[60px] text-center">
           <h2>这里还没有文章</h2>
-          <p>试试其他关键词，或等待下一次更新。</p>
+          <p className="text-muted">试试其他关键词，或等待下一次更新。</p>
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm font-medium"
             onClick={() => {
               setQ("");
               setCategory("");
@@ -365,52 +408,69 @@ export function ArticleList({
           </button>
         </div>
       )}
-      <div className={archive ? "archive-list" : "article-list"}>
+      <div
+        className={
+          archive
+            ? "grid gap-[18px]"
+            : "grid grid-cols-1 gap-6 md:grid-cols-2"
+        }
+      >
         {!error &&
           items.map((a) => (
-            <article className="card article-card" key={a.id}>
-              <div className="meta">
-                <span className="badge badge-soft badge-primary">
+            <article
+              className="card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:border-primary hover:shadow-[0_12px_32px_#00000008] md:p-7"
+              key={a.id}
+            >
+              <div className={metaRowClass}>
+                <span className="badge badge-soft badge-primary h-auto px-2.5 py-[5px] text-[13px] font-normal">
                   <Folder size={13} aria-hidden="true" />
                   {a.category}
                 </span>
-                <time>
+                <time className="inline-flex items-center gap-1.5">
                   <CalendarDays size={13} aria-hidden="true" />
                   {date(a.createdAt)}
                 </time>
               </div>
-              <h2>
-                <Link href={"/posts/" + a.slug}>{a.title}</Link>
+              <h2 className="mt-[18px] mb-3 text-[23px] leading-[1.6] md:text-2xl">
+                <Link
+                  className="text-base-content hover:text-primary hover:no-underline"
+                  href={"/posts/" + a.slug}
+                >
+                  {a.title}
+                </Link>
               </h2>
-              {!archive && <p>{a.excerpt}</p>}
+              {!archive && (
+                <p className="m-0 line-clamp-3 text-base leading-[1.95] text-muted">
+                  {a.excerpt}
+                </p>
+              )}
               {manage && (
-                <div className="card-foot">
-                  {manage && (
-                    <div className="actions">
-                      <Link
-                        href={`/admin/${a.id}?slug=${encodeURIComponent(a.slug)}`}
-                      >
-                        <Pencil size={15} aria-hidden="true" />
-                        编辑
-                      </Link>
-                      <button
-                        className="btn btn-ghost btn-sm text-error"
-                        onClick={() => remove(a)}
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                        删除
-                      </button>
-                    </div>
-                  )}
+                <div className="mt-auto pt-6">
+                  <div className="flex items-center gap-4 text-sm">
+                    <Link
+                      className="inline-flex items-center gap-2"
+                      href={`/admin/${a.id}?slug=${encodeURIComponent(a.slug)}`}
+                    >
+                      <Pencil size={15} aria-hidden="true" />
+                      编辑
+                    </Link>
+                    <button
+                      className="btn btn-ghost btn-sm font-medium text-error"
+                      onClick={() => remove(a)}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      删除
+                    </button>
+                  </div>
                 </div>
               )}
             </article>
           ))}
       </div>
       {total > 10 && (
-        <div className="pagination">
+        <div className="my-10 flex items-center justify-center gap-5 text-sm">
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm font-medium"
             disabled={busy || page === 1}
             onClick={() => setPage((n) => n - 1)}
           >
@@ -420,7 +480,7 @@ export function ArticleList({
             第 {page} / {Math.max(1, Math.ceil(total / 10))} 页
           </span>
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm font-medium"
             disabled={busy || page * 10 >= total}
             onClick={() => setPage((n) => n + 1)}
           >
@@ -431,6 +491,7 @@ export function ArticleList({
     </>
   );
 }
+
 export function AuthForm({ register = false }: { register?: boolean }) {
   const {
     session,
@@ -450,7 +511,9 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   useEffect(() => {
     if (!register) return;
     const timer = window.setInterval(() => {
-      setRemaining(Math.max(0, Math.ceil((retryAt.current - Date.now()) / 1000)));
+      setRemaining(
+        Math.max(0, Math.ceil((retryAt.current - Date.now()) / 1000)),
+      );
     }, 1000);
     return () => window.clearInterval(timer);
   }, [register]);
@@ -465,7 +528,10 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     setNotice("");
     try {
       const result = await api<{ message: string; retryAfter: number }>(
-        "/auth/register/code", "POST", { email: email.value }, session.csrf,
+        "/auth/register/code",
+        "POST",
+        { email: email.value },
+        session.csrf,
       );
       retryAt.current = Date.now() + result.retryAfter * 1000;
       setRemaining(result.retryAfter);
@@ -499,11 +565,13 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           {
             email: f.get("email"),
             password,
-            ...(register ? {
-              username: f.get("username"),
-              confirmPassword: f.get("confirmPassword"),
-              verificationCode: f.get("verificationCode"),
-            } : {}),
+            ...(register
+              ? {
+                  username: f.get("username"),
+                  confirmPassword: f.get("confirmPassword"),
+                  verificationCode: f.get("verificationCode"),
+                }
+              : {}),
           },
           session.csrf,
         ),
@@ -517,11 +585,13 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     }
   }
   return (
-    <section className="card panel auth">
-      <h1>{register ? "初次见面，欢迎你" : "欢迎回来"}</h1>
+    <section className="card mx-0 my-[25px] max-w-[470px] rounded-[18px] border border-base-300 bg-base-100 p-6 shadow-none md:mx-auto md:mt-[60px] md:mb-[45px] md:p-9">
+      <h1 className="my-3 text-[32px]">
+        {register ? "初次见面，欢迎你" : "欢迎回来"}
+      </h1>
       <ErrorMessage message={error || connection} />
       {connection && (
-        <button className="btn btn-ghost btn-sm" onClick={refresh}>
+        <button className="btn btn-ghost btn-sm font-medium" onClick={refresh}>
           重新连接
         </button>
       )}
@@ -530,12 +600,12 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           你已登录为 {session.user.username}。<Link href="/">返回首页</Link>
         </p>
       ) : (
-        <form ref={formRef} onSubmit={submit}>
+        <form ref={formRef} onSubmit={submit} className="mt-[25px] grid gap-[18px]">
           {register && (
-            <label>
+            <label className={fieldLabelClass}>
               昵称
               <input
-                className="input"
+                className={textInputClass}
                 name="username"
                 minLength={2}
                 maxLength={40}
@@ -544,41 +614,46 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               />
             </label>
           )}
-          <label>
+          <label className={fieldLabelClass}>
             邮箱
             <input
-              className="input"
+              className={textInputClass}
               name="email"
               type="email"
               autoComplete="email"
               readOnly={sending || busy}
               onChange={() => {
                 setNotice("");
-                const code = formRef.current?.elements.namedItem("verificationCode");
+                const code =
+                  formRef.current?.elements.namedItem("verificationCode");
                 if (code instanceof HTMLInputElement) code.value = "";
               }}
               maxLength={255}
               required
             />
           </label>
-          <label>
-            密码
-            <input
-              className="input"
-              name="password"
-              type="password"
-              minLength={10}
-              maxLength={72}
-              autoComplete={register ? "new-password" : "current-password"}
-              required
-            />
-          </label>
-          <p className="muted">至少 10 个字符，最多 72 字节。</p>
+          <div>
+            <label className={fieldLabelClass}>
+              密码
+              <input
+                className={textInputClass}
+                name="password"
+                type="password"
+                minLength={10}
+                maxLength={72}
+                autoComplete={register ? "new-password" : "current-password"}
+                required
+              />
+            </label>
+            <p className="mt-1.5 mb-0 text-sm text-muted">
+              至少 10 个字符，最多 72 字节。
+            </p>
+          </div>
           {register && (
-            <label>
+            <label className={fieldLabelClass}>
               确认密码
               <input
-                className="input"
+                className={textInputClass}
                 name="confirmPassword"
                 type="password"
                 minLength={10}
@@ -590,10 +665,12 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           )}
           {register && (
             <div className="grid gap-3">
-              <label htmlFor="registration-code">邮箱验证码</label>
+              <label className={fieldLabelClass} htmlFor="registration-code">
+                邮箱验证码
+              </label>
               <div className="flex flex-wrap gap-2">
                 <input
-                  className="input min-w-0 flex-1"
+                  className="input h-[46px] min-w-0 flex-1 text-[15px]"
                   id="registration-code"
                   name="verificationCode"
                   type="text"
@@ -607,26 +684,36 @@ export function AuthForm({ register = false }: { register?: boolean }) {
                   required
                 />
                 <button
-                  className="btn btn-outline"
+                  className="btn btn-outline h-[46px] font-medium"
                   type="button"
                   onClick={sendCode}
-                  disabled={sending || busy || loading || !session.csrf || remaining > 0}
+                  disabled={
+                    sending || busy || loading || !session.csrf || remaining > 0
+                  }
                 >
-                  {sending ? "正在发送…" : remaining > 0 ? `${remaining} 秒后重发` : "发送验证码"}
+                  {sending
+                    ? "正在发送…"
+                    : remaining > 0
+                      ? `${remaining} 秒后重发`
+                      : "发送验证码"}
                 </button>
               </div>
-              <p id="registration-code-notice" className="muted" role="status">
+              <p
+                id="registration-code-notice"
+                className="m-0 text-sm text-muted"
+                role="status"
+              >
                 {notice || "验证码 5 分钟内有效，请查收收件箱或垃圾邮件。"}
               </p>
             </div>
           )}
           <button
-            className="btn btn-primary"
+            className="btn btn-primary mt-1 w-full font-medium"
             disabled={busy || sending || loading || !session.csrf}
           >
             {busy ? "请稍候…" : register ? "注册并登录" : "登录"}
           </button>
-          <p>
+          <p className="m-0 text-sm">
             {register ? "已有账号？" : "还没有账号？"}{" "}
             <Link href={register ? "/login" : "/register"}>
               {register ? "去登录" : "创建账号"}
@@ -637,6 +724,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     </section>
   );
 }
+
 export function ArticleReader({ slug }: { slug: string }) {
   const [article, setArticle] = useState<Article | null>(null),
     [error, setError] = useState(""),
@@ -659,12 +747,12 @@ export function ArticleReader({ slug }: { slug: string }) {
     };
   }, [slug, revision]);
   return (
-    <div className="reading">
+    <div className="mx-auto mt-[25px] max-w-[740px] md:my-[15px]">
       <Link href="/">返回文章列表</Link>
       <ErrorMessage message={error} />
       {error && (
         <button
-          className="btn btn-ghost btn-sm"
+          className="btn btn-ghost btn-sm font-medium"
           onClick={() => setRevision((n) => n + 1)}
         >
           重试
@@ -674,13 +762,13 @@ export function ArticleReader({ slug }: { slug: string }) {
       {article && (
         <>
           <article>
-            <header className="article-head">
-              <div className="meta">
-                <span>{article.category}</span>
+            <header className="mb-8 border-b border-base-300 pt-10 pb-[30px]">
+              <div className={metaRowClass}>
+                <span className="text-primary">{article.category}</span>
                 <time>{date(article.createdAt)}</time>
               </div>
-              <h1>{article.title}</h1>
-              <p>{article.excerpt}</p>
+              <h1 className="my-[18px]">{article.title}</h1>
+              <p className="text-muted">{article.excerpt}</p>
             </header>
             <Markdown content={article.content} />
           </article>
@@ -690,6 +778,7 @@ export function ArticleReader({ slug }: { slug: string }) {
     </div>
   );
 }
+
 function Comments({ articleId }: { articleId: string }) {
   const { session } = useContext(Context);
   const [items, setItems] = useState<Comment[]>([]),
@@ -748,17 +837,19 @@ function Comments({ articleId }: { articleId: string }) {
     }
   }
   return (
-    <section className="comments">
-      <h2>
+    <section className="mt-[60px] border-t border-base-300 pt-[25px]">
+      <h2 className="flex items-center gap-2">
         <MessageCircle size={21} aria-hidden="true" />
-        页边留言 <span className="muted">{total}</span>
+        页边留言 <span className="text-sm text-muted">{total}</span>
       </h2>
       <ErrorMessage message={error} />
       {session.user ? (
-        <form onSubmit={submit}>
-          <label htmlFor="comment">以 {session.user.username} 的身份留言</label>
+        <form onSubmit={submit} className="mt-4">
+          <label className={fieldLabelClass} htmlFor="comment">
+            以 {session.user.username} 的身份留言
+          </label>
           <textarea
-            className="textarea"
+            className="textarea mt-[7px] min-h-[110px] w-full text-[15px]"
             id="comment"
             required
             maxLength={2000}
@@ -767,7 +858,7 @@ function Comments({ articleId }: { articleId: string }) {
             placeholder="写下你的想法…"
           />
           <button
-            className="btn btn-primary"
+            className="btn btn-primary mt-3 font-medium"
             disabled={busy || !content.trim()}
           >
             <Send size={16} aria-hidden="true" />
@@ -775,20 +866,20 @@ function Comments({ articleId }: { articleId: string }) {
           </button>
         </form>
       ) : (
-        <p className="alert">
+        <p className="alert my-[18px] block text-sm shadow-none [&_a]:mx-[3px]">
           <Link href="/login">登录</Link> 后参与讨论，也可以{" "}
           <Link href="/register">注册账号</Link>。
         </p>
       )}
       {items.map((c) => (
-        <article key={c.id} className="comment">
-          <div className="meta">
-            <strong>{c.username}</strong>
+        <article key={c.id} className="border-b border-base-300 py-[22px]">
+          <div className={metaRowClass}>
+            <strong className="text-base-content">{c.username}</strong>
             <time>{date(c.createdAt)}</time>
             {(session.user?.id === c.userId ||
               session.user?.role === "admin") && (
               <button
-                className="btn btn-ghost btn-sm text-error"
+                className="btn btn-ghost btn-sm font-medium text-error"
                 onClick={() => remove(c.id)}
               >
                 <Trash2 size={15} aria-hidden="true" />
@@ -796,16 +887,16 @@ function Comments({ articleId }: { articleId: string }) {
               </button>
             )}
           </div>
-          <p className="whitespace-pre-wrap">{c.content}</p>
+          <p className="my-2.5 break-words whitespace-pre-wrap">{c.content}</p>
         </article>
       ))}
       {!items.length && !error && (
-        <p className="muted">还没有留言，来写下第一句吧。</p>
+        <p className="mt-4 text-sm text-muted">还没有留言，来写下第一句吧。</p>
       )}
       {total > 30 && (
-        <div className="pagination">
+        <div className="my-10 flex items-center justify-center gap-5 text-sm">
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm font-medium"
             disabled={page === 1}
             onClick={() => setPage((n) => n - 1)}
           >
@@ -815,7 +906,7 @@ function Comments({ articleId }: { articleId: string }) {
             {page} / {Math.max(1, Math.ceil(total / 30))}
           </span>
           <button
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm font-medium"
             disabled={page * 30 >= total}
             onClick={() => setPage((n) => n + 1)}
           >
@@ -826,6 +917,7 @@ function Comments({ articleId }: { articleId: string }) {
     </section>
   );
 }
+
 const blank = {
   title: "",
   slug: "",
@@ -833,6 +925,7 @@ const blank = {
   category: "随笔",
   content: "",
 };
+
 export function Editor({ id }: { id?: string }) {
   const { session, loading } = useContext(Context);
   const slug = useSearchParams().get("slug");
@@ -904,7 +997,7 @@ export function Editor({ id }: { id?: string }) {
   if (loading) return <p>正在验证身份…</p>;
   if (session.user?.role !== "admin")
     return (
-      <section className="card panel">
+      <section className={panelCardClass}>
         <h1>仅管理员可编辑文章</h1>
         <Link href="/login">登录账号</Link>
       </section>
@@ -912,25 +1005,25 @@ export function Editor({ id }: { id?: string }) {
   return (
     <>
       <Link href="/admin">返回管理列表</Link>
-      <h1 className="page-title">{id ? "编辑文章" : "写一篇文章"}</h1>
+      <h1 className="my-[25px]">{id ? "编辑文章" : "写一篇文章"}</h1>
       <ErrorMessage message={error} />
       {ready && (
-        <form className="editor" onSubmit={save}>
-          <div className="editor-fields">
-            <label>
+        <form onSubmit={save}>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <label className={fieldLabelClass}>
               文章标题
               <input
-                className="input"
+                className={textInputClass}
                 value={form.title}
                 required
                 maxLength={160}
                 onChange={(e) => change("title", e.target.value)}
               />
             </label>
-            <label>
+            <label className={fieldLabelClass}>
               地址标识（小写英文、数字、连字符）
               <input
-                className="input"
+                className={textInputClass}
                 value={form.slug}
                 required
                 maxLength={120}
@@ -938,30 +1031,30 @@ export function Editor({ id }: { id?: string }) {
                 onChange={(e) => change("slug", e.target.value)}
               />
             </label>
-            <label>
+            <label className={fieldLabelClass}>
               分类
               <input
-                className="input"
+                className={textInputClass}
                 value={form.category}
                 required
                 maxLength={40}
                 onChange={(e) => change("category", e.target.value)}
               />
             </label>
-            <label>
+            <label className={fieldLabelClass}>
               摘要
               <textarea
-                className="textarea"
+                className="textarea mt-[7px] min-h-[110px] w-full text-[15px]"
                 value={form.excerpt}
                 maxLength={500}
                 onChange={(e) => change("excerpt", e.target.value)}
               />
             </label>
           </div>
-          <label className="file-import">
+          <label className="my-[25px] block max-w-[400px] text-sm">
             导入 Markdown 文件
             <input
-              className="file-input"
+              className="file-input mt-[7px] h-auto min-h-[46px] w-full text-sm"
               type="file"
               accept=".md,.markdown,text/markdown,text/plain"
               onChange={async (e) => {
@@ -976,11 +1069,11 @@ export function Editor({ id }: { id?: string }) {
               }}
             />
           </label>
-          <div className="editor-columns">
-            <label>
+          <div className="my-[25px] grid grid-cols-1 gap-6 md:grid-cols-2">
+            <label className={fieldLabelClass}>
               Markdown 正文
               <textarea
-                className="textarea code-editor"
+                className="textarea mt-[7px] min-h-[400px] w-full font-mono text-sm leading-[1.9] md:min-h-[600px]"
                 value={form.content}
                 required
                 maxLength={200000}
@@ -988,16 +1081,21 @@ export function Editor({ id }: { id?: string }) {
                 placeholder={"## 从这里开始\n\n记录值得分享的想法。"}
               />
             </label>
-            <section className="preview">
-              <h2>阅读预览</h2>
+            <section className="max-h-[720px] min-w-0 overflow-auto rounded-[var(--radius-box)] border border-base-300 bg-surface p-6">
+              <h2 className="text-lg">阅读预览</h2>
               <Markdown content={form.content || "正文预览将显示在这里。"} />
             </section>
           </div>
-          <button className="btn btn-primary" disabled={busy || !session.csrf}>
+          <button
+            className="btn btn-primary font-medium"
+            disabled={busy || !session.csrf}
+          >
             <Save size={16} aria-hidden="true" />
             {busy ? "正在保存…" : id ? "保存修改" : "发布文章"}
           </button>
-          <p className="muted">离开前请保存。原始 HTML 不会执行。</p>
+          <p className="mt-3 text-sm text-muted">
+            离开前请保存。原始 HTML 不会执行。
+          </p>
         </form>
       )}
     </>

@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { Header, SessionProvider } from "@/components/full-blog";
 import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
+
 export const metadata: Metadata = {
   title: { default: "拾页 · 落笔成文，拾页成光", template: "%s · 拾页" },
   description: "关于技术、生活与每一个值得记录的想法。",
 };
+
 export default function RootLayout({
   children,
 }: {
@@ -19,8 +21,10 @@ export default function RootLayout({
       <body>
         <SessionProvider>
           <Header />
-          <main className="site-main">{children}</main>
-          <footer className="site-footer">
+          <main className="mx-auto min-h-[72vh] max-w-[1040px] px-[22px] pb-[50px] md:px-[30px] md:pb-[70px]">
+            {children}
+          </main>
+          <footer className="mx-[22px] max-w-[980px] border-t border-base-300 pt-[26px] pb-10 font-serif text-sm text-muted md:mx-auto">
             <span>拾页</span>
           </footer>
         </SessionProvider>
