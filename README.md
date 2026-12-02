@@ -14,6 +14,7 @@ Next.js + Express + TypeScript + Tailwind CSS + DaisyUI + PostgreSQL + TypeORM�
 - 登录后评论，作者可删除自己的评论，管理员可删除任意评论。
 - HttpOnly / SameSite Cookie、生产 Secure Cookie、CSRF 校验、密码哈希、请求限流与输入校验。
 - 数据库迁移、示例导入、管理员授权、并发编辑版本检查。
+- 宣纸墨青风格天气页 `/weather`：通过 Express 后端代理接入和风天气（QWeather v7），内置城市检索、实时指标、逐小时与 7 日温差预报、10 分钟缓存及未配 Key 时的离线演示模式。
 
 ## 本机启动
 
@@ -59,6 +60,8 @@ pnpm build
 ## 文档
 
 - **[接口文档三种写法教程与契约归档](docs/api-docs/00-guide.md)**：包含 15 个接口完整 [OpenAPI JSON](docs/api-docs/openapi.json)、[教学版 YAML](docs/api-docs/openapi.yaml)、[Markdown 接口手册](docs/api-docs/markdown-api-handbook.md) 及 3 套本地可同源访问页面（启动 `pnpm dev` 后访问 `http://localhost:3000/api-docs/`）。
+
+- **[和风天气接入与天气页面说明](docs/08-和风天气接入与页面说明.md)**：后端 BFF 代理、`.env` 专属 API Host / `X-QW-Api-Key` 配置、缓存与错误码映射及测试命令。
 
 - **[从零到逐方法：22 篇详细教程](docs/from-zero/00-guide.md)**：搭建顺序、所有页面事件与方法、Express 语法、TypeORM、注册邮箱事务、DDD 边界和完整源码，以此作为最新主学习路线。
 

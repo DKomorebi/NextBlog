@@ -35,6 +35,9 @@
 | 评论 | `GET /api/articles/:id/comments` | 公开 | `200` | 按文章 UUID 分页获取评论（每页 30 条，附带 `username`） |
 | 评论 | `POST /api/articles/:id/comments` | 已登录用户 + CSRF | `201` | 发表评论（每分钟最多 10 次），返回不含 `username` 的评论实体 |
 | 评论 | `DELETE /api/comments/:id` | 作者或管理员 + CSRF | `204` | 删除评论 |
+| 天气（和风代理） | `GET /api/weather/status` | 公开 | `200` | 查询和风天气接入状态（不返回 API Key） |
+| 天气（和风代理） | `GET /api/weather/cities` | 公开（60次/分限流） | `200` | 按关键词检索城市与 `locationId` |
+| 天气（和风代理） | `GET /api/weather` | 公开（60次/分限流） | `200` | 聚合实时天气、逐小时与 7 日预报（支持 10 分钟缓存与 `refresh=1`） |
 
 ## 3. 核心业务流程与关键接口细节
 

@@ -15,6 +15,11 @@ import type { DataSource } from "typeorm";
 import { createRegistration, RegistrationError } from "./registration";
 import type { RegistrationMailer } from "./mail";
 import {
+  createWeatherService,
+  WeatherError,
+  type WeatherService,
+} from "./weather";
+import {
   UserEntity,
   ArticleEntity,
   CommentEntity,
@@ -68,6 +73,7 @@ export function createApp(
     production?: boolean;
     pool?: Pool;
     mailer?: RegistrationMailer;
+    weather?: WeatherService;
     now?: () => Date;
   },
 ) {
@@ -75,6 +81,7 @@ export function createApp(
     throw new Error("SESSION_SECRET 至少需要 32 个字符");
   const app = express();
   const registration = createRegistration(db, options.secret, options.mailer, options.now);
+  const weather = options.weather ?? createWeatherService({ now: options.now });
   const pool =
     options.pool ?? new Pool({ connectionString: process.env.DATABASE_URL });
   const Store = connectPgSimple(session);
@@ -161,6 +168,47 @@ export function createApp(
   app.get("/api/health", async (_req, res) => {
     await db.query("SELECT 1");
     res.json({ ok: true });
+  });
+  const weatherLimit = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { message: "天气查询过于频繁，请稍后重试" },
+  });
+  app.get("/api/weather/status", (_req, res) => {
+    res.json(weather.getStatus());
+  });
+  app.get("/api/weather/cities", weatherLimit, async (req, res) => {
+    const { q } = z
+      .object({
+        q: z.string().trim().min(1, "请输入城市关键词").max(60),
+      })
+      .parse(req.query);
+    res.json(await weather.searchCities(q));
+  });
+  app.get("/api/weather", weatherLimit, async (req, res) => {
+    const query = z
+      .object({
+        city: z.string().trim().max(60).optional(),
+        locationId: z
+          .string()
+          .trim()
+          .regex(
+            /^(?:\d{6,12}|-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?)$/,
+            "locationId 需为和风城市 ID 或 经度,纬度 坐标",
+          )
+          .optional(),
+        refresh: z.enum(["0", "1"]).optional(),
+      })
+      .parse(req.query);
+    res.json(
+      await weather.getWeather({
+        city: query.city,
+        locationId: query.locationId,
+        refresh: query.refresh === "1",
+      }),
+    );
   });
   app.get("/api/auth/session", (req, res) => {
     req.session.csrf ??= randomBytes(32).toString("hex");
@@ -397,6 +445,10 @@ export function createApp(
   app.use(
     (error: unknown, _req: Request, res: Response, _next: NextFunction) => {
       if (error instanceof RegistrationError) {
+        res.status(error.status).json({ message: error.message });
+        return;
+      }
+      if (error instanceof WeatherError) {
         res.status(error.status).json({ message: error.message });
         return;
       }

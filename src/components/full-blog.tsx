@@ -14,6 +14,7 @@ import { ThemeToggle } from "./theme-toggle";
 import {
   BookOpen,
   Archive,
+  CloudSun,
   UserRound,
   Settings2,
   LogOut,
@@ -152,6 +153,10 @@ export function Header() {
           <Link href="/archive" className="nav-item">
             <Archive size={16} aria-hidden="true" />
             归档
+          </Link>
+          <Link href="/weather" className="nav-item">
+            <CloudSun size={16} aria-hidden="true" />
+            天气
           </Link>
           <Link href="/about" className="nav-item">
             <UserRound size={16} aria-hidden="true" />
