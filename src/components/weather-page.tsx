@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  Clock,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -12,6 +13,7 @@ import {
   Droplets,
   Eye,
   Gauge,
+  History,
   MapPin,
   Moon,
   RefreshCw,
@@ -20,23 +22,36 @@ import {
   Sunrise,
   Sunset,
   Thermometer,
+  Trash2,
   Umbrella,
   Wind,
+  X,
 } from "lucide-react";
-import type { WeatherCity, WeatherReport } from "@/types/weather";
+import {
+  LEGACY_LAST_CITY_STORAGE_KEY,
+  MAX_WEATHER_HISTORY,
+  WEATHER_HISTORY_STORAGE_KEY,
+  clearWeatherHistory,
+  formatWeatherLocationLabel,
+  readWeatherHistory,
+  removeWeatherHistoryItem,
+  resolveInitialWeatherQuery,
+  upsertWeatherHistory,
+  writeWeatherHistory,
+} from "@/lib/weather-history";
+import type { WeatherCity, WeatherHistoryItem, WeatherReport } from "@/types/weather";
 
 const HOT_CITIES = ["杭州", "北京", "上海", "深圳", "成都", "广州", "西安", "武汉"];
-const STORAGE_KEY = "fieldnotes.weather.lastCity";
 
 const chipClass = (active: boolean) =>
-  `cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] transition-colors ${
+  `btn btn-ghost min-h-8 h-8 rounded-full border px-3.5 text-[13px] transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 ${
     active
       ? "border-primary bg-primary text-primary-content"
       : "border-base-300 bg-base-100 text-base-content hover:border-primary hover:text-primary"
   }`;
 
 const metricCardClass =
-  "grid gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-[18px] py-4";
+  "weather-surface grid gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-[18px] py-4";
 
 function WeatherIcon({
   code,
@@ -90,22 +105,26 @@ function formatWeekday(ymd: string, index: number): string {
   return names[d.getDay()] ?? ymd;
 }
 
-function formatLocationLabel(city: WeatherCity): string {
-  const parts = [city.adm1, city.adm2, city.name].filter(Boolean);
-  return Array.from(new Set(parts)).join(" · ");
-}
-
 export function WeatherPage() {
   const [inputCity, setInputCity] = useState("杭州");
   const [activeCity, setActiveCity] = useState("杭州");
   const [activeLocationId, setActiveLocationId] = useState<string | undefined>(undefined);
   const [report, setReport] = useState<WeatherReport | null>(null);
   const [candidates, setCandidates] = useState<WeatherCity[]>([]);
+  const [history, setHistory] = useState<WeatherHistoryItem[]>([]);
+  const [historyReady, setHistoryReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+  const historyRef = useRef<WeatherHistoryItem[]>([]);
+
+  function commitHistory(next: WeatherHistoryItem[]) {
+    historyRef.current = next;
+    setHistory(next);
+    writeWeatherHistory(next);
+  }
 
   async function loadWeather(options: {
     city?: string;
@@ -141,8 +160,9 @@ export function WeatherPage() {
       setActiveCity(typed.location.name);
       setActiveLocationId(typed.location.id);
       setInputCity(typed.location.name);
+      commitHistory(upsertWeatherHistory(historyRef.current, typed));
       try {
-        localStorage.setItem(STORAGE_KEY, typed.location.name);
+        localStorage.setItem(LEGACY_LAST_CITY_STORAGE_KEY, typed.location.name);
       } catch {
         // 忽略受限存储环境
       }
@@ -156,16 +176,27 @@ export function WeatherPage() {
   }
 
   useEffect(() => {
-    let initial = "杭州";
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved && saved.trim()) initial = saved.trim();
-    } catch {
-      // 忽略受限存储环境
-    }
-    setInputCity(initial);
-    void loadWeather({ city: initial });
-    return () => abortRef.current?.abort();
+    const savedHistory = readWeatherHistory();
+    historyRef.current = savedHistory;
+    setHistory(savedHistory);
+    setHistoryReady(true);
+
+    const initial = resolveInitialWeatherQuery();
+    setInputCity(initial.city);
+    void loadWeather(initial);
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === WEATHER_HISTORY_STORAGE_KEY) {
+        const latest = readWeatherHistory();
+        historyRef.current = latest;
+        setHistory(latest);
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      abortRef.current?.abort();
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
   async function handleSearch(e: FormEvent) {
@@ -197,6 +228,24 @@ export function WeatherPage() {
     void loadWeather({ city: city.name, locationId: city.id });
   }
 
+  function handleSelectHistory(item: WeatherHistoryItem) {
+    setCandidates([]);
+    void loadWeather({
+      city: item.cityName,
+      locationId: item.locationId || undefined,
+    });
+  }
+
+  function handleRemoveHistory(id: string) {
+    commitHistory(removeWeatherHistoryItem(historyRef.current, id));
+  }
+
+  function handleClearHistory() {
+    historyRef.current = [];
+    setHistory([]);
+    clearWeatherHistory();
+  }
+
   const weekRange = useMemo(() => {
     if (!report?.daily.length) return { min: 0, max: 30 };
     const mins = report.daily.map((d) => Number(d.tempMin)).filter(Number.isFinite);
@@ -211,7 +260,7 @@ export function WeatherPage() {
     : `/api/weather?city=${encodeURIComponent(activeCity)}`;
 
   return (
-    <div className="grid gap-6 pt-2">
+    <div className="weather-page grid gap-6 pt-2">
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-base-300 pb-[18px]">
         <div>
           <p className="m-0 mb-1.5 text-xs tracking-[0.14em] text-primary uppercase">
@@ -306,10 +355,115 @@ export function WeatherPage() {
                   className={chipClass(activeLocationId === c.id)}
                   onClick={() => handleSelectCity(c)}
                 >
-                  {formatLocationLabel(c)}
+                  {formatWeatherLocationLabel(c)}
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {historyReady && (
+          <div
+            className="grid gap-3 rounded-2xl border border-base-300 bg-base-200/60 p-3.5 sm:p-4"
+            role="region"
+            aria-label="历史查询记录"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-base-content">
+                  <History size={15} className="text-primary" aria-hidden="true" />
+                  历史查询记录
+                </span>
+                <span className="badge badge-sm badge-ghost font-mono text-xs text-muted">
+                  {history.length}/{MAX_WEATHER_HISTORY}
+                </span>
+                <span className="text-xs text-muted">点击任意记录可快速重新查询</span>
+              </div>
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost inline-flex items-center gap-1 text-muted hover:text-error"
+                  onClick={handleClearHistory}
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                  清空记录
+                </button>
+              )}
+            </div>
+
+            {history.length === 0 ? (
+              <p className="m-0 text-[13px] text-muted">
+                暂无历史查询记录，查询任意城市后将自动记录在这里。
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {history.map((item) => {
+                  const isActive = Boolean(
+                    (activeLocationId && item.locationId && activeLocationId === item.locationId) ||
+                      (!item.locationId && activeCity === item.cityName),
+                  );
+                  return (
+                    <div
+                      key={item.id}
+                      className={`weather-history-item flex items-stretch overflow-hidden rounded-xl border transition-colors ${
+                        isActive
+                          ? "border-primary bg-primary/10"
+                          : "border-base-300 bg-base-100 hover:border-primary/60"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectHistory(item)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <WeatherIcon
+                            code={item.icon}
+                            size={20}
+                            className="shrink-0 text-primary"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-sm font-semibold text-base-content">
+                                {item.cityName}
+                              </span>
+                              {item.mode === "mock" && (
+                                <span className="rounded bg-base-200 px-1.5 py-0.5 text-[10px] text-muted">
+                                  演示
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-muted">
+                              <span className="truncate">{item.locationLabel}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex shrink-0 items-center gap-1">
+                                <Clock size={11} aria-hidden="true" />
+                                {formatDateTime(item.queriedAt)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="font-serif text-base leading-tight font-semibold text-base-content">
+                            {item.temp}°
+                          </div>
+                          <div className="text-[11.5px] text-muted">{item.text}</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveHistory(item.id)}
+                        aria-label={`删除 ${item.cityName} 的历史记录`}
+                        title="删除此条记录"
+                        className="flex shrink-0 cursor-pointer items-center border-l border-base-300/70 px-2.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -342,7 +496,7 @@ export function WeatherPage() {
       ) : (
         report && (
           <>
-            <section className="flex flex-wrap items-stretch justify-between gap-6 rounded-[18px] border border-base-300 bg-base-200 bg-[radial-gradient(circle_at_90%_10%,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_48%)] p-5 md:p-7">
+            <section className="weather-surface flex flex-wrap items-stretch justify-between gap-6 rounded-[18px] border border-base-300 bg-base-200 bg-[radial-gradient(circle_at_90%_10%,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_48%)] p-5 md:p-7">
               <div className="grid gap-3.5">
                 <div className="flex flex-wrap items-center gap-2 text-primary">
                   <MapPin size={16} aria-hidden="true" />
@@ -350,7 +504,7 @@ export function WeatherPage() {
                     {report.location.name}
                   </span>
                   <span className="text-[13px] text-muted">
-                    {formatLocationLabel(report.location)}
+                    {formatWeatherLocationLabel(report.location)}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-[22px]">
@@ -390,7 +544,7 @@ export function WeatherPage() {
                 </div>
                 {report.fxLink && (
                   <div>
-                    <a href={report.fxLink} target="_blank" rel="noopener noreferrer">
+                    <a className="btn btn-ghost btn-sm -ml-3 font-normal" href={report.fxLink} target="_blank" rel="noopener noreferrer">
                       在和风天气查看完整详情 →
                     </a>
                   </div>
@@ -471,7 +625,7 @@ export function WeatherPage() {
                   {report.hourly.map((h) => (
                     <div
                       key={h.fxTime}
-                      className="grid justify-items-center gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-2.5 py-3.5"
+                      className="weather-surface grid justify-items-center gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-2.5 py-3.5"
                     >
                       <span className="text-[12.5px] text-muted">{formatHour(h.fxTime)}</span>
                       <WeatherIcon code={h.icon} size={22} className="text-primary" />
@@ -508,7 +662,7 @@ export function WeatherPage() {
                     return (
                       <div
                         key={d.fxDate}
-                        className="grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
+                        className="weather-day grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
                       >
                         <div className="grid">
                           <strong>{formatWeekday(d.fxDate, idx)}</strong>
@@ -551,7 +705,7 @@ export function WeatherPage() {
               </section>
             )}
 
-            <details className="rounded-[14px] border border-base-300 bg-base-200 px-[18px] py-3.5 text-[13.5px]">
+            <details className="weather-surface rounded-[14px] border border-base-300 bg-base-200 px-[18px] py-3.5 text-[13.5px]">
               <summary className="cursor-pointer font-semibold text-base-content">
                 和风天气预留接口与配置说明（开发调试参考）
               </summary>

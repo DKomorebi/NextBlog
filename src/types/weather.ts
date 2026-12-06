@@ -66,3 +66,15 @@ export type WeatherReport = {
   daily: WeatherDaily[];
   fxLink?: string;
 };
+
+export type WeatherHistoryItem = {
+  id: string;
+  locationId: string;
+  cityName: string;
+  locationLabel: string;
+  temp: string;
+  text: string;
+  icon: string;
+  mode: "qweather" | "mock";
+  queriedAt: string;
+};

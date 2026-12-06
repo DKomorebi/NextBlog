@@ -27,6 +27,7 @@ import {
   MessageCircle,
   Send,
   Save,
+  ArrowUp,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
@@ -59,7 +60,7 @@ type Comment = {
 };
 
 const navLinkClass =
-  "inline-flex items-center gap-[5px] text-muted md:gap-2 [&_svg]:opacity-75";
+  "btn btn-ghost btn-sm h-9 min-h-9 gap-1.5 px-1.5 font-normal text-muted hover:text-primary md:px-3 [&_svg]:opacity-75";
 const fieldLabelClass = "block text-sm";
 const textInputClass = "input mt-[7px] h-[46px] w-full text-[15px]";
 const metaRowClass =
@@ -159,17 +160,17 @@ export function Header() {
     }
   }
   return (
-    <header className="bg-base-100">
-      <div className="navbar relative mx-auto min-h-[84px] max-w-[1120px] flex-wrap justify-between gap-4 p-[22px] md:min-h-[100px] md:gap-6 md:px-8 md:py-7">
+    <header className="site-header">
+      <div className="site-header-shell navbar relative mx-auto min-h-[84px] max-w-[1120px] flex-wrap justify-between gap-4 p-[22px] md:min-h-[100px] md:gap-6 md:px-8 md:py-7">
         <Link
-          className="font-serif text-[27px] tracking-[0.12em] text-base-content no-underline hover:no-underline md:text-[30px]"
+          className="font-serif text-[27px] tracking-[0.12em] text-base-content no-underline transition-colors duration-200 hover:text-primary hover:no-underline md:text-[30px]"
           href="/"
         >
           拾页
         </Link>
         <nav
           aria-label="主导航"
-          className="flex w-full flex-wrap items-center gap-3.5 text-sm md:w-auto md:gap-7"
+          className="flex w-full flex-wrap items-center gap-1 text-sm md:w-auto md:gap-7"
         >
           <Link href="/" className={navLinkClass}>
             <BookOpen size={16} aria-hidden="true" />
@@ -210,11 +211,12 @@ export function Header() {
             </>
           ) : (
             <Link
-              className="btn btn-ghost btn-sm font-medium text-muted"
+              className="btn btn-ghost btn-sm px-1.5 font-medium text-muted md:px-3"
               href="/login"
             >
               <UserRound size={16} aria-hidden="true" />
-              登录 / 注册
+              <span className="sm:hidden">登录</span>
+              <span className="hidden sm:inline">登录 / 注册</span>
             </Link>
           )}
           <ThemeToggle />
@@ -340,7 +342,7 @@ export function ArticleList({
           )}
         </section>
       )}
-      <div id="articles" className="mb-5 scroll-mt-6 md:mb-6">
+      <div id="articles" className="mb-5 scroll-mt-36 md:mb-6 md:scroll-mt-28">
         <h2 className="m-0 text-2xl">
           {manage ? "所有文章" : archive ? "全部文章" : "最新文章"}
         </h2>
@@ -418,7 +420,7 @@ export function ArticleList({
         {!error &&
           items.map((a) => (
             <article
-              className="card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:border-primary hover:shadow-[0_12px_32px_#00000008] md:p-7"
+              className="card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:border-primary hover:shadow-[0_12px_32px_#00000008] focus-within:border-primary focus-within:shadow-[0_12px_32px_#00000008] md:p-7"
               key={a.id}
             >
               <div className={metaRowClass}>
@@ -448,7 +450,7 @@ export function ArticleList({
                 <div className="mt-auto pt-6">
                   <div className="flex items-center gap-4 text-sm">
                     <Link
-                      className="inline-flex items-center gap-2"
+                      className="btn btn-ghost btn-sm -ml-3 gap-2 font-normal"
                       href={`/admin/${a.id}?slug=${encodeURIComponent(a.slug)}`}
                     >
                       <Pencil size={15} aria-hidden="true" />
@@ -729,6 +731,13 @@ export function ArticleReader({ slug }: { slug: string }) {
   const [article, setArticle] = useState<Article | null>(null),
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 120);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   useEffect(() => {
     let alive = true;
     setArticle(null);
@@ -748,7 +757,9 @@ export function ArticleReader({ slug }: { slug: string }) {
   }, [slug, revision]);
   return (
     <div className="mx-auto mt-[25px] max-w-[740px] md:my-[15px]">
-      <Link href="/">返回文章列表</Link>
+      <Link href="/" className="btn btn-ghost btn-sm -ml-3 font-normal text-muted hover:text-primary">
+        返回文章列表
+      </Link>
       <ErrorMessage message={error} />
       {error && (
         <button
@@ -775,6 +786,17 @@ export function ArticleReader({ slug }: { slug: string }) {
           <Comments articleId={article.id} />
         </>
       )}
+      <button
+        type="button"
+        className={`back-to-top btn btn-circle ${showBackToTop ? "back-to-top-visible" : ""}`}
+        onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+        aria-label="回到顶部"
+        title="回到顶部"
+        tabIndex={showBackToTop ? 0 : -1}
+        aria-hidden={!showBackToTop}
+      >
+        <ArrowUp size={19} aria-hidden="true" />
+      </button>
     </div>
   );
 }

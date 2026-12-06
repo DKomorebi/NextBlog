@@ -76,6 +76,7 @@
 :root {
   --surface: #ffffff;
   --muted: #64716a;
+  --page-progress: 0;
 }
 
 [data-theme="fieldnotes-dark"] {
@@ -114,6 +115,10 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   a {
     color: var(--color-primary);
     text-decoration: none;
@@ -142,6 +147,239 @@
 
   h2 {
     font-size: 24px;
+  }
+}
+
+.page-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ink-wash {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(54px);
+  will-change: transform;
+}
+
+.ink-wash-a {
+  top: -24vw;
+  left: -16vw;
+  width: min(64vw, 860px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 17%, transparent), transparent 70%);
+  animation: wash-a 28s ease-in-out infinite alternate;
+}
+
+.ink-wash-b {
+  top: 10vh;
+  right: -18vw;
+  width: min(54vw, 740px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-info) 12%, transparent), transparent 72%);
+  animation: wash-b 34s ease-in-out infinite alternate;
+}
+
+.ink-wash-c {
+  bottom: -27vw;
+  left: 30vw;
+  width: min(56vw, 720px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-warning) 10%, transparent), transparent 72%);
+  animation: wash-c 32s ease-in-out infinite alternate;
+}
+
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 17%, transparent), color-mix(in srgb, var(--color-info) 7%, transparent) 38%, transparent 72%);
+  filter: blur(14px);
+  opacity: 0;
+  will-change: transform;
+  transition: opacity 360ms ease;
+}
+
+[data-pointer-active] .cursor-glow {
+  opacity: 1;
+}
+
+[data-theme="fieldnotes-dark"] .ink-wash-a { opacity: 0.55; }
+[data-theme="fieldnotes-dark"] .ink-wash-b { opacity: 0.65; }
+[data-theme="fieldnotes-dark"] .ink-wash-c { opacity: 0.5; }
+[data-theme="fieldnotes-dark"] .cursor-glow { opacity: 0; }
+[data-theme="fieldnotes-dark"][data-pointer-active] .cursor-glow { opacity: 0.6; }
+
+@keyframes wash-a {
+  to { transform: translate(8vw, 5vh) scale(1.13); }
+}
+@keyframes wash-b {
+  to { transform: translate(-7vw, -5vh) scale(1.1); }
+}
+@keyframes wash-c {
+  to { transform: translate(5vw, -6vh) scale(1.15); }
+}
+
+body > main,
+body > footer {
+  position: relative;
+  z-index: 1;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 114px;
+  background: color-mix(in srgb, var(--color-base-100) 90%, transparent);
+  transition: background-color 350ms ease;
+}
+
+[data-scrolled] .site-header {
+  background: transparent;
+  pointer-events: none;
+}
+
+.site-header-shell {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  transition: width 380ms cubic-bezier(.2,.75,.2,1), max-width 380ms cubic-bezier(.2,.75,.2,1),
+    transform 380ms cubic-bezier(.2,.75,.2,1), padding 380ms cubic-bezier(.2,.75,.2,1),
+    border-radius 380ms ease, background-color 380ms ease, border-color 380ms ease, box-shadow 380ms ease;
+}
+
+[data-scrolled] .site-header-shell {
+  width: calc(100% - 32px);
+  max-width: 1000px;
+  min-height: 70px;
+  padding: 11px 20px;
+  gap: 12px;
+  border-color: color-mix(in srgb, var(--color-base-300) 78%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--color-base-100) 96%, transparent);
+  box-shadow: 0 16px 45px #203b301c, inset 0 1px #ffffff36;
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  transform: translateY(10px);
+  pointer-events: auto;
+}
+
+[data-scrolled] .site-header-shell > a {
+  font-size: 25px;
+}
+
+@media (min-width: 768px) {
+  [data-scrolled] .site-header-shell nav {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 767px) {
+  .site-header { height: 148px; }
+  [data-scrolled] .site-header-shell {
+    width: calc(100% - 20px);
+    min-height: 0;
+    padding: 8px 14px;
+    gap: 5px;
+    border-radius: 18px;
+    transform: translateY(8px);
+  }
+  [data-scrolled] .site-header-shell > a { font-size: 23px; }
+  [data-scrolled] .theme-toggle { top: 8px; right: 12px; }
+}
+
+@media (max-width: 360px) {
+  .site-header { height: 184px; }
+}
+
+.site-header > [role="alert"] {
+  pointer-events: auto;
+}
+
+.reading-progress {
+  position: fixed;
+  right: 0;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  height: 2px;
+  background: var(--color-primary);
+  opacity: 0.8;
+  transform: scaleX(var(--page-progress));
+  transform-origin: left;
+  pointer-events: none;
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-glow { display: none; }
+}
+
+.back-to-top {
+  position: fixed;
+  right: clamp(1rem, 4vw, 3.5rem);
+  bottom: clamp(1.25rem, 4vw, 3rem);
+  z-index: 40;
+  border: 1px solid var(--color-base-300);
+  background: color-mix(in srgb, var(--color-base-100) 86%, transparent);
+  color: var(--color-primary);
+  box-shadow: 0 9px 28px #162f251a;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity 220ms ease, transform 220ms ease, background-color 220ms ease;
+}
+
+.back-to-top-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.back-to-top:hover {
+  background: var(--color-base-200);
+  transform: translateY(-3px);
+}
+
+@media (hover: hover) {
+  :where(.input, .select):hover {
+    border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-base-300));
+  }
+
+  .card:has(> h2 a):hover h2 a,
+  .card:has(> h2 a):focus-within h2 a {
+    color: var(--color-primary);
+  }
+
+  .weather-surface,
+  .weather-history-item,
+  .weather-day {
+    transition: transform 220ms ease, border-color 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+  }
+
+  .weather-surface:hover,
+  .weather-history-item:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-base-300));
+    box-shadow: 0 10px 26px #19382c0c;
+    transform: translateY(-2px);
+  }
+
+  .weather-day:hover {
+    background: color-mix(in srgb, var(--color-primary) 6%, var(--color-base-100));
+  }
+
+  .weather-page :is(a, summary, button):not(:disabled):hover,
+  .site-header :is(a, button):not(:disabled):hover {
+    text-decoration: none;
   }
 }
 

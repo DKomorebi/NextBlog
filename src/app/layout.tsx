@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Header, SessionProvider } from "@/components/full-blog";
 import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
+import { PageAtmosphere } from "@/components/page-atmosphere";
 
 export const metadata: Metadata = {
   title: { default: "拾页 · 落笔成文，拾页成光", template: "%s · 拾页" },
@@ -19,6 +20,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
+        <PageAtmosphere />
         <SessionProvider>
           <Header />
           <main className="mx-auto min-h-[72vh] max-w-[1040px] px-[22px] pb-[50px] md:px-[30px] md:pb-[70px]">
