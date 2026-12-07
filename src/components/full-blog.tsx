@@ -2,7 +2,6 @@
 import {
   createContext,
   useContext,
-  useDeferredValue,
   useEffect,
   useState,
   useRef,
@@ -29,9 +28,12 @@ import {
   Send,
   Save,
   ArrowUp,
+  ArrowLeft,
+  Upload,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Markdown } from "./markdown-renderer";
+import { MarkdownComposer } from "./markdown-composer";
 
 type User = {
   id: string;
@@ -932,8 +934,8 @@ export function Editor({ id }: { id?: string }) {
     [version, setVersion] = useState(1),
     [ready, setReady] = useState(!id),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const previewContent = useDeferredValue(form.content);
+    [busy, setBusy] = useState(false),
+    [contentRevision, setContentRevision] = useState(0);
   const dirty = useRef(false);
   useEffect(() => {
     let alive = true;
@@ -954,6 +956,7 @@ export function Editor({ id }: { id?: string }) {
             content: a.content,
           });
           setVersion(a.version);
+          setContentRevision((current) => current + 1);
           setReady(true);
         }
       })
@@ -977,6 +980,11 @@ export function Editor({ id }: { id?: string }) {
   }
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (!form.content.trim()) {
+      setError("请先填写文章正文");
+      return;
+    }
+    setError("");
     setBusy(true);
     try {
       const a = await api<Article>(
@@ -1002,103 +1010,92 @@ export function Editor({ id }: { id?: string }) {
       </section>
     );
   return (
-    <>
-      <Link href="/admin">返回管理列表</Link>
-      <h1 className="my-[25px]">{id ? "编辑文章" : "写一篇文章"}</h1>
+    <div className="mx-auto max-w-[1080px] pb-16">
+      <div className="mb-8">
+        <div>
+          <Link href="/admin" className="btn btn-ghost btn-sm -ml-2 gap-2 font-normal text-muted">
+            <ArrowLeft size={16} aria-hidden="true" />返回管理列表
+          </Link>
+          <h1 className="mb-0 mt-5">{id ? "编辑文章" : "写一篇文章"}</h1>
+        </div>
+      </div>
       <ErrorMessage message={error} />
       {ready && (
-        <form onSubmit={save}>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <label className={fieldLabelClass}>
-              文章标题
-              <input
-                className={textInputClass}
-                value={form.title}
-                required
-                maxLength={160}
-                onChange={(e) => change("title", e.target.value)}
-              />
-            </label>
-            <label className={fieldLabelClass}>
-              地址标识（小写英文、数字、连字符）
-              <input
-                className={textInputClass}
-                value={form.slug}
-                required
-                maxLength={120}
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                onChange={(e) => change("slug", e.target.value)}
-              />
-            </label>
-            <label className={fieldLabelClass}>
-              分类
-              <input
-                className={textInputClass}
-                value={form.category}
-                required
-                maxLength={40}
-                onChange={(e) => change("category", e.target.value)}
-              />
-            </label>
-            <label className={fieldLabelClass}>
+        <form onSubmit={save} className="space-y-6">
+          <section className="rounded-[24px] border border-base-300 bg-surface px-5 py-6 shadow-[0_12px_40px_#203b3008] sm:px-8 sm:py-8">
+            <label htmlFor="article-title" className="mb-1 block text-xs tracking-[0.15em] text-muted">文章标题</label>
+            <input
+              id="article-title"
+              className="w-full border-0 border-b border-base-300 bg-transparent py-3 font-serif text-2xl font-semibold leading-snug outline-none placeholder:text-muted/50 focus:border-primary sm:text-3xl"
+              value={form.title}
+              required
+              maxLength={160}
+              onChange={(e) => change("title", e.target.value)}
+              placeholder="给这篇文章起个名字"
+            />
+            <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <label className="block text-sm text-muted">
+                分类
+                <input
+                  className="input mt-2 h-11 w-full bg-base-100 text-base-content hover:border-primary/40"
+                  value={form.category}
+                  required
+                  maxLength={40}
+                  onChange={(e) => change("category", e.target.value)}
+                />
+              </label>
+              <label className="block text-sm text-muted">
+                文章地址
+                <input
+                  className="input mt-2 h-11 w-full bg-base-100 font-mono text-sm text-base-content hover:border-primary/40"
+                  value={form.slug}
+                  required
+                  maxLength={120}
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  onChange={(e) => change("slug", e.target.value)}
+                  placeholder="lowercase-with-hyphens"
+                />
+              </label>
+            </div>
+            <label className="mt-5 block text-sm text-muted">
               摘要
               <textarea
-                className="textarea mt-[7px] min-h-[110px] w-full text-[15px]"
+                className="textarea mt-2 min-h-[88px] w-full bg-base-100 text-[15px] text-base-content hover:border-primary/40"
                 value={form.excerpt}
                 maxLength={500}
                 onChange={(e) => change("excerpt", e.target.value)}
+                placeholder="用一两句话概括文章内容"
               />
             </label>
+          </section>
+          <MarkdownComposer key={contentRevision} value={form.content} onChange={(value) => change("content", value)} />
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-base-300 pt-5">
+            <label className="btn btn-ghost btn-sm gap-2 font-normal text-muted">
+              <Upload size={16} aria-hidden="true" />导入 Markdown
+              <input
+                className="sr-only"
+                type="file"
+                accept=".md,.markdown,text/markdown,text/plain"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 200000) {
+                    setError("文件不能超过 200KB");
+                    return;
+                  }
+                  change("content", await file.text());
+                  setContentRevision((current) => current + 1);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button className="btn btn-primary min-w-36 gap-2 font-medium" disabled={busy || !session.csrf}>
+              <Save size={16} aria-hidden="true" />
+              {busy ? "正在保存…" : id ? "保存修改" : "发布文章"}
+            </button>
           </div>
-          <label className="my-[25px] block max-w-[400px] text-sm">
-            导入 Markdown 文件
-            <input
-              className="file-input mt-[7px] h-auto min-h-[46px] w-full text-sm"
-              type="file"
-              accept=".md,.markdown,text/markdown,text/plain"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                if (file.size > 200000) {
-                  setError("文件不能超过 200KB");
-                  return;
-                }
-                change("content", await file.text());
-                e.target.value = "";
-              }}
-            />
-          </label>
-          <div className="my-[25px] overflow-hidden rounded-2xl border border-base-300 bg-surface shadow-[0_10px_30px_#203b3008]">
-            <div className="flex items-center justify-between gap-3 border-b border-base-300 bg-base-200/45 px-5 py-3">
-              <label htmlFor="article-markdown" className="text-sm font-medium">Markdown 正文</label>
-              <span className="text-xs text-muted">下方实时渲染</span>
-            </div>
-            <textarea
-              id="article-markdown"
-              className="block min-h-[280px] w-full resize-y border-0 bg-transparent px-5 py-5 font-mono text-sm leading-[1.9] outline-none md:min-h-[340px]"
-              value={form.content}
-              required
-              maxLength={200000}
-              onChange={(e) => change("content", e.target.value)}
-              placeholder={"## 从这里开始\n\n记录值得分享的想法。"}
-            />
-            <section className="min-w-0 border-t border-base-300 bg-base-100/55 px-5 py-5 md:px-7 md:py-6" aria-label="实时预览">
-              <div className="mb-4 text-xs tracking-[0.12em] text-muted">实时预览</div>
-              <Markdown content={previewContent || "正文预览将显示在这里。"} />
-            </section>
-          </div>
-          <button
-            className="btn btn-primary font-medium"
-            disabled={busy || !session.csrf}
-          >
-            <Save size={16} aria-hidden="true" />
-            {busy ? "正在保存…" : id ? "保存修改" : "发布文章"}
-          </button>
-          <p className="mt-3 text-sm text-muted">
-            离开前请保存。原始 HTML 不会执行。
-          </p>
         </form>
       )}
-    </>
+    </div>
   );
 }
