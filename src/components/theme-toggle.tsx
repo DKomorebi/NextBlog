@@ -92,7 +92,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle btn btn-ghost btn-circle shrink-0 text-base-content max-md:absolute max-md:top-[22px] max-md:right-[22px] max-md:size-9 max-md:min-h-9 [&_svg]:stroke-[1.6]"
+      className="btn btn-ghost btn-circle shrink-0 text-base-content max-md:absolute max-md:top-[22px] max-md:right-[22px] max-md:size-9 max-md:min-h-9 max-md:group-data-[scrolled]/header:top-2 max-md:group-data-[scrolled]/header:right-3 [&_svg]:stroke-[1.6]"
       aria-label={dark ? "切换浅色主题" : "切换深色主题"}
       aria-pressed={dark}
       disabled={busy}

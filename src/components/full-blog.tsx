@@ -62,11 +62,22 @@ type Comment = {
 const navLinkClass =
   "btn btn-ghost btn-sm h-9 min-h-9 gap-1.5 px-1.5 font-normal text-muted hover:text-primary md:px-3 [&_svg]:opacity-75";
 const fieldLabelClass = "block text-sm";
-const textInputClass = "input mt-[7px] h-[46px] w-full text-[15px]";
+const textInputClass = "input mt-[7px] h-[46px] w-full text-[15px] hover:border-primary/40";
 const metaRowClass =
   "flex flex-wrap items-center gap-3 text-[13px] text-muted md:gap-4";
 const panelCardClass =
   "card rounded-[18px] border border-base-300 bg-base-100 p-9 shadow-none";
+const headerClass =
+  "group/header sticky top-0 z-50 h-[114px] bg-base-100/90 transition-colors duration-[350ms] data-[scrolled]:pointer-events-none data-[scrolled]:bg-transparent max-md:h-[148px] max-[360px]:h-[184px]";
+const headerShellClass = [
+  "navbar relative mx-auto w-full max-w-[1120px] min-h-[84px] flex-wrap justify-between gap-4 rounded-none border border-transparent bg-transparent p-[22px] md:min-h-[100px] md:gap-6 md:px-8 md:py-7",
+  "transition-[width,max-width,transform,padding,border-radius,background-color,border-color,box-shadow] duration-[380ms] ease-[cubic-bezier(.2,.75,.2,1)]",
+  "group-data-[scrolled]/header:w-[calc(100%-32px)] group-data-[scrolled]/header:max-w-[1000px] group-data-[scrolled]/header:min-h-[70px] group-data-[scrolled]/header:gap-3 group-data-[scrolled]/header:rounded-[22px]",
+  "group-data-[scrolled]/header:border-base-300/80 group-data-[scrolled]/header:bg-base-100/96 group-data-[scrolled]/header:shadow-[0_16px_45px_#203b301c] group-data-[scrolled]/header:backdrop-blur-[18px] group-data-[scrolled]/header:backdrop-saturate-[1.25]",
+  "group-data-[scrolled]/header:px-5 group-data-[scrolled]/header:py-[11px] group-data-[scrolled]/header:translate-y-[10px] group-data-[scrolled]/header:pointer-events-auto",
+  "max-md:group-data-[scrolled]/header:w-[calc(100%-20px)] max-md:group-data-[scrolled]/header:min-h-0 max-md:group-data-[scrolled]/header:gap-[5px] max-md:group-data-[scrolled]/header:rounded-[18px]",
+  "max-md:group-data-[scrolled]/header:px-[14px] max-md:group-data-[scrolled]/header:py-2 max-md:group-data-[scrolled]/header:translate-y-2",
+].join(" ");
 
 async function api<T>(
   path: string,
@@ -139,7 +150,7 @@ const date = (s: string) =>
 function ErrorMessage({ message }: { message: string }) {
   return message ? (
     <p
-      className="alert alert-error my-[18px] block text-sm shadow-none"
+      className="alert alert-error pointer-events-auto my-[18px] block text-sm shadow-none"
       role="alert"
     >
       {message}
@@ -160,17 +171,17 @@ export function Header() {
     }
   }
   return (
-    <header className="site-header">
-      <div className="site-header-shell navbar relative mx-auto min-h-[84px] max-w-[1120px] flex-wrap justify-between gap-4 p-[22px] md:min-h-[100px] md:gap-6 md:px-8 md:py-7">
+    <header data-site-header className={headerClass}>
+      <div className={headerShellClass}>
         <Link
-          className="font-serif text-[27px] tracking-[0.12em] text-base-content no-underline transition-colors duration-200 hover:text-primary hover:no-underline md:text-[30px]"
+          className="font-serif text-[27px] tracking-[0.12em] text-base-content no-underline transition-colors duration-200 hover:text-primary hover:no-underline md:text-[30px] group-data-[scrolled]/header:text-[23px] md:group-data-[scrolled]/header:text-[25px]"
           href="/"
         >
           拾页
         </Link>
         <nav
           aria-label="主导航"
-          className="flex w-full flex-wrap items-center gap-1 text-sm md:w-auto md:gap-7"
+          className="flex w-full flex-wrap items-center gap-1 text-sm md:w-auto md:gap-7 md:group-data-[scrolled]/header:gap-3.5"
         >
           <Link href="/" className={navLinkClass}>
             <BookOpen size={16} aria-hidden="true" />
@@ -356,7 +367,7 @@ export function ArticleList({
           />
           <span className="sr-only">搜索文章</span>
           <input
-            className="input m-0 h-[46px] w-full bg-transparent pl-[42px] text-[15px]"
+            className="input m-0 h-[46px] w-full bg-transparent pl-[42px] text-[15px] hover:border-primary/40"
             placeholder="搜索文章或正文…"
             value={q}
             onChange={(e) => {
@@ -368,7 +379,7 @@ export function ArticleList({
         <label className="block flex-1 text-sm md:flex-none">
           <span className="sr-only">分类</span>
           <select
-            className="select h-[46px] w-full min-w-[140px] bg-transparent text-[15px]"
+            className="select h-[46px] w-full min-w-[140px] bg-transparent text-[15px] hover:border-primary/40"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -420,7 +431,7 @@ export function ArticleList({
         {!error &&
           items.map((a) => (
             <article
-              className="card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:border-primary hover:shadow-[0_12px_32px_#00000008] focus-within:border-primary focus-within:shadow-[0_12px_32px_#00000008] md:p-7"
+              className="group/card card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:border-primary hover:shadow-[0_12px_32px_#00000008] focus-within:border-primary focus-within:shadow-[0_12px_32px_#00000008] md:p-7"
               key={a.id}
             >
               <div className={metaRowClass}>
@@ -435,7 +446,7 @@ export function ArticleList({
               </div>
               <h2 className="mt-[18px] mb-3 text-[23px] leading-[1.6] md:text-2xl">
                 <Link
-                  className="text-base-content hover:text-primary hover:no-underline"
+                  className="text-base-content hover:text-primary hover:no-underline group-hover/card:text-primary group-focus-within/card:text-primary"
                   href={"/posts/" + a.slug}
                 >
                   {a.title}
@@ -672,7 +683,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               </label>
               <div className="flex flex-wrap gap-2">
                 <input
-                  className="input h-[46px] min-w-0 flex-1 text-[15px]"
+                className="input h-[46px] min-w-0 flex-1 text-[15px] hover:border-primary/40"
                   id="registration-code"
                   name="verificationCode"
                   type="text"
@@ -788,7 +799,7 @@ export function ArticleReader({ slug }: { slug: string }) {
       )}
       <button
         type="button"
-        className={`back-to-top btn btn-circle ${showBackToTop ? "back-to-top-visible" : ""}`}
+        className={`btn btn-circle fixed right-[clamp(1rem,4vw,3.5rem)] bottom-[clamp(1.25rem,4vw,3rem)] z-40 border border-base-300 bg-base-100/85 text-primary shadow-[0_9px_28px_#162f251a] backdrop-blur-[12px] transition-[opacity,transform,background-color] duration-[220ms] hover:-translate-y-[3px] hover:bg-base-200 ${showBackToTop ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
         onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
         aria-label="回到顶部"
         title="回到顶部"

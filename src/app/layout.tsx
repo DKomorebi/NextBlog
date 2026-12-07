@@ -15,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN" data-theme="fieldnotes" suppressHydrationWarning>
+    <html lang="zh-CN" data-theme="fieldnotes" className="group/theme scroll-smooth motion-reduce:scroll-auto" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
@@ -23,10 +23,10 @@ export default function RootLayout({
         <PageAtmosphere />
         <SessionProvider>
           <Header />
-          <main className="mx-auto min-h-[72vh] max-w-[1040px] px-[22px] pb-[50px] md:px-[30px] md:pb-[70px]">
+          <main className="relative z-10 mx-auto min-h-[72vh] max-w-[1040px] px-[22px] pb-[50px] md:px-[30px] md:pb-[70px]">
             {children}
           </main>
-          <footer className="mx-[22px] max-w-[980px] border-t border-base-300 pt-[26px] pb-10 font-serif text-sm text-muted md:mx-auto">
+          <footer className="relative z-10 mx-[22px] max-w-[980px] border-t border-base-300 pt-[26px] pb-10 font-serif text-sm text-muted md:mx-auto">
             <span>拾页</span>
           </footer>
         </SessionProvider>

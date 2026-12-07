@@ -50,8 +50,10 @@ const chipClass = (active: boolean) =>
       : "border-base-300 bg-base-100 text-base-content hover:border-primary hover:text-primary"
   }`;
 
+const weatherSurfaceClass =
+  "motion-safe:transition-[transform,border-color,background-color,box-shadow] motion-safe:duration-[220ms] hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-[0_10px_26px_#19382c0c]";
 const metricCardClass =
-  "weather-surface grid gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-[18px] py-4";
+  `${weatherSurfaceClass} grid gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-[18px] py-4`;
 
 function WeatherIcon({
   code,
@@ -260,7 +262,7 @@ export function WeatherPage() {
     : `/api/weather?city=${encodeURIComponent(activeCity)}`;
 
   return (
-    <div className="weather-page grid gap-6 pt-2">
+    <div className="grid gap-6 pt-2">
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-base-300 pb-[18px]">
         <div>
           <p className="m-0 mb-1.5 text-xs tracking-[0.14em] text-primary uppercase">
@@ -307,7 +309,7 @@ export function WeatherPage() {
             />
             <input
               type="search"
-              className="input input-bordered h-[46px] w-full pl-[42px] text-[15px]"
+              className="input input-bordered h-[46px] w-full pl-[42px] text-[15px] hover:border-primary/40"
               value={inputCity}
               onChange={(e) => setInputCity(e.target.value)}
               placeholder="输入城市或区县名称，例如：杭州、西湖、北京..."
@@ -405,7 +407,7 @@ export function WeatherPage() {
                   return (
                     <div
                       key={item.id}
-                      className={`weather-history-item flex items-stretch overflow-hidden rounded-xl border transition-colors ${
+                      className={`flex items-stretch overflow-hidden rounded-xl border motion-safe:transition-[transform,border-color,background-color,box-shadow] motion-safe:duration-[220ms] hover:-translate-y-0.5 hover:shadow-[0_10px_26px_#19382c0c] ${
                         isActive
                           ? "border-primary bg-primary/10"
                           : "border-base-300 bg-base-100 hover:border-primary/60"
@@ -496,7 +498,7 @@ export function WeatherPage() {
       ) : (
         report && (
           <>
-            <section className="weather-surface flex flex-wrap items-stretch justify-between gap-6 rounded-[18px] border border-base-300 bg-base-200 bg-[radial-gradient(circle_at_90%_10%,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_48%)] p-5 md:p-7">
+            <section className={`${weatherSurfaceClass} flex flex-wrap items-stretch justify-between gap-6 rounded-[18px] border border-base-300 bg-base-200 bg-[radial-gradient(circle_at_90%_10%,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_48%)] p-5 md:p-7`}>
               <div className="grid gap-3.5">
                 <div className="flex flex-wrap items-center gap-2 text-primary">
                   <MapPin size={16} aria-hidden="true" />
@@ -625,7 +627,7 @@ export function WeatherPage() {
                   {report.hourly.map((h) => (
                     <div
                       key={h.fxTime}
-                      className="weather-surface grid justify-items-center gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-2.5 py-3.5"
+                      className={`${weatherSurfaceClass} grid justify-items-center gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-2.5 py-3.5`}
                     >
                       <span className="text-[12.5px] text-muted">{formatHour(h.fxTime)}</span>
                       <WeatherIcon code={h.icon} size={22} className="text-primary" />
@@ -662,7 +664,7 @@ export function WeatherPage() {
                     return (
                       <div
                         key={d.fxDate}
-                        className="weather-day grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
+                        className="grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 transition-colors duration-[220ms] hover:bg-primary/5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
                       >
                         <div className="grid">
                           <strong>{formatWeekday(d.fxDate, idx)}</strong>
@@ -705,7 +707,7 @@ export function WeatherPage() {
               </section>
             )}
 
-            <details className="weather-surface rounded-[14px] border border-base-300 bg-base-200 px-[18px] py-3.5 text-[13.5px]">
+            <details className={`${weatherSurfaceClass} rounded-[14px] border border-base-300 bg-base-200 px-[18px] py-3.5 text-[13.5px]`}>
               <summary className="cursor-pointer font-semibold text-base-content">
                 和风天气预留接口与配置说明（开发调试参考）
               </summary>
