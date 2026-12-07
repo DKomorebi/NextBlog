@@ -2,6 +2,7 @@
 import {
   createContext,
   useContext,
+  useDeferredValue,
   useEffect,
   useState,
   useRef,
@@ -30,9 +31,7 @@ import {
   ArrowUp,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeHighlight from "rehype-highlight";
+import { Markdown } from "./markdown-renderer";
 
 type User = {
   id: string;
@@ -235,40 +234,6 @@ export function Header() {
       </div>
       <ErrorMessage message={error} />
     </header>
-  );
-}
-
-export function Markdown({ content }: { content: string }) {
-  return (
-    <div className="markdown">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeHighlight]}
-        skipHtml
-        components={{
-          a: ({ children, href }) => (
-            <a href={href} rel="nofollow noopener noreferrer">
-              {children}
-            </a>
-          ),
-          img: ({ src, alt }) =>
-            typeof src === "string" && /^(https?:\/\/|\/(?!\/))/.test(src) ? (
-              <img
-                src={src}
-                alt={alt || ""}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="block border border-dashed border-base-300 p-4 text-sm">
-                [图片地址不支持]
-              </span>
-            ),
-        }}
-      >
-        {content}
-      </ReactMarkdown>
-    </div>
   );
 }
 
@@ -968,6 +933,7 @@ export function Editor({ id }: { id?: string }) {
     [ready, setReady] = useState(!id),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const previewContent = useDeferredValue(form.content);
   const dirty = useRef(false);
   useEffect(() => {
     let alive = true;
@@ -1102,21 +1068,23 @@ export function Editor({ id }: { id?: string }) {
               }}
             />
           </label>
-          <div className="my-[25px] grid grid-cols-1 gap-6 md:grid-cols-2">
-            <label className={fieldLabelClass}>
-              Markdown 正文
-              <textarea
-                className="textarea mt-[7px] min-h-[400px] w-full font-mono text-sm leading-[1.9] md:min-h-[600px]"
-                value={form.content}
-                required
-                maxLength={200000}
-                onChange={(e) => change("content", e.target.value)}
-                placeholder={"## 从这里开始\n\n记录值得分享的想法。"}
-              />
-            </label>
-            <section className="max-h-[720px] min-w-0 overflow-auto rounded-[var(--radius-box)] border border-base-300 bg-surface p-6">
-              <h2 className="text-lg">阅读预览</h2>
-              <Markdown content={form.content || "正文预览将显示在这里。"} />
+          <div className="my-[25px] overflow-hidden rounded-2xl border border-base-300 bg-surface shadow-[0_10px_30px_#203b3008]">
+            <div className="flex items-center justify-between gap-3 border-b border-base-300 bg-base-200/45 px-5 py-3">
+              <label htmlFor="article-markdown" className="text-sm font-medium">Markdown 正文</label>
+              <span className="text-xs text-muted">下方实时渲染</span>
+            </div>
+            <textarea
+              id="article-markdown"
+              className="block min-h-[280px] w-full resize-y border-0 bg-transparent px-5 py-5 font-mono text-sm leading-[1.9] outline-none md:min-h-[340px]"
+              value={form.content}
+              required
+              maxLength={200000}
+              onChange={(e) => change("content", e.target.value)}
+              placeholder={"## 从这里开始\n\n记录值得分享的想法。"}
+            />
+            <section className="min-w-0 border-t border-base-300 bg-base-100/55 px-5 py-5 md:px-7 md:py-6" aria-label="实时预览">
+              <div className="mb-4 text-xs tracking-[0.12em] text-muted">实时预览</div>
+              <Markdown content={previewContent || "正文预览将显示在这里。"} />
             </section>
           </div>
           <button
