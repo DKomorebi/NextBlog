@@ -5,7 +5,7 @@ import { themeInitScript } from "@/lib/theme";
 import { PageAtmosphere } from "@/components/page-atmosphere";
 
 export const metadata: Metadata = {
-  title: { default: "拾页 · 落笔成文，拾页成光", template: "%s · 拾页" },
+  title: { default: "滴墨 · dimo · 落笔成文，滴墨成光", template: "%s · 滴墨" },
   description: "关于技术、生活与每一个值得记录的想法。",
 };
 
@@ -15,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN" data-theme="fieldnotes" className="group/theme scroll-smooth motion-reduce:scroll-auto" suppressHydrationWarning>
+    <html lang="zh-CN" data-theme="dimo" className="group/theme scroll-smooth motion-reduce:scroll-auto" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
@@ -27,7 +27,7 @@ export default function RootLayout({
             {children}
           </main>
           <footer className="relative z-10 mx-[22px] max-w-[980px] border-t border-base-300 pt-[26px] pb-10 font-serif text-sm text-muted md:mx-auto">
-            <span>拾页</span>
+            <span>滴墨 · dimo</span>
           </footer>
         </SessionProvider>
       </body>

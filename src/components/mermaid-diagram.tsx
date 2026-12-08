@@ -15,7 +15,7 @@ function themeColor(name: string, fallback: string) {
 function renderMermaid(source: string, theme: string): Promise<string> {
   const job = renderQueue.then(async () => {
     const mermaid = (await import("mermaid")).default;
-    const dark = theme === "fieldnotes-dark";
+    const dark = theme === "dimo-dark";
     const paper = themeColor("--color-base-100", dark ? "#111a19" : "#faf9f6");
     const surface = themeColor("--color-base-200", dark ? "#192423" : "#efeee8");
     const border = themeColor("--color-base-300", dark ? "#30403c" : "#dedfd7");
@@ -49,7 +49,7 @@ function renderMermaid(source: string, theme: string): Promise<string> {
       flowchart: { htmlLabels: false },
     });
 
-    const { svg } = await mermaid.render(`fieldnotes-diagram-${++nextDiagramId}`, source);
+    const { svg } = await mermaid.render(`dimo-diagram-${++nextDiagramId}`, source);
     return svg;
   });
   renderQueue = job.then(() => undefined, () => undefined);
@@ -72,7 +72,7 @@ export function MermaidDiagram({ source }: { source: string }) {
   const [zoom, setZoom] = useState(1);
   const [svg, setSvg] = useState("");
   const [error, setError] = useState("");
-  const [theme, setTheme] = useState("fieldnotes");
+  const [theme, setTheme] = useState("dimo");
   const [imageCopyState, setImageCopyState] = useState<"idle" | "done" | "failed">("idle");
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function MermaidDiagram({ source }: { source: string }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    const sync = () => setTheme(root.dataset.theme || "fieldnotes");
+    const sync = () => setTheme(root.dataset.theme || "dimo");
     sync();
     const observer = new MutationObserver(sync);
     observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });

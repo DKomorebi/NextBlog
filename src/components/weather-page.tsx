@@ -44,14 +44,14 @@ import type { WeatherCity, WeatherHistoryItem, WeatherReport } from "@/types/wea
 const HOT_CITIES = ["杭州", "北京", "上海", "深圳", "成都", "广州", "西安", "武汉"];
 
 const chipClass = (active: boolean) =>
-  `btn btn-ghost min-h-8 h-8 rounded-full border px-3.5 text-[13px] transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 ${
+  `btn btn-ghost min-h-8 h-8 rounded-full border px-3.5 text-[13px] transition-[background-color,border-color,color,transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 ${
     active
       ? "border-primary bg-primary text-primary-content"
-      : "border-base-300 bg-base-100 text-base-content hover:border-primary hover:text-primary"
+      : "border-base-300 bg-base-100 text-base-content hover:border-primary hover:bg-white/60 hover:text-primary group-data-[theme=dimo-dark]/theme:hover:bg-base-200/65"
   }`;
 
 const weatherSurfaceClass =
-  "motion-safe:transition-[transform,border-color,background-color,box-shadow] motion-safe:duration-[220ms] hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-[0_10px_26px_#19382c0c]";
+  "motion-safe:transition-[transform,border-color,background-color,box-shadow,backdrop-filter] motion-safe:duration-300 motion-safe:ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-white/50 hover:backdrop-blur-md hover:shadow-[0_12px_28px_#19382c12] group-data-[theme=dimo-dark]/theme:hover:bg-base-200/55";
 const metricCardClass =
   `${weatherSurfaceClass} grid gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-[18px] py-4`;
 
@@ -407,16 +407,16 @@ export function WeatherPage() {
                   return (
                     <div
                       key={item.id}
-                      className={`flex items-stretch overflow-hidden rounded-xl border motion-safe:transition-[transform,border-color,background-color,box-shadow] motion-safe:duration-[220ms] hover:-translate-y-0.5 hover:shadow-[0_10px_26px_#19382c0c] ${
+                      className={`flex items-stretch overflow-hidden rounded-xl border motion-safe:transition-[transform,border-color,background-color,box-shadow,backdrop-filter] motion-safe:duration-300 motion-safe:ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_28px_#19382c12] ${
                         isActive
                           ? "border-primary bg-primary/10"
-                          : "border-base-300 bg-base-100 hover:border-primary/60"
+                          : "border-base-300 bg-base-100 hover:border-primary/60 hover:bg-white/50 hover:backdrop-blur-md group-data-[theme=dimo-dark]/theme:hover:bg-base-200/55"
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => handleSelectHistory(item)}
-                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors duration-300 ease-out hover:bg-primary/5"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <WeatherIcon
@@ -457,7 +457,7 @@ export function WeatherPage() {
                         onClick={() => handleRemoveHistory(item.id)}
                         aria-label={`删除 ${item.cityName} 的历史记录`}
                         title="删除此条记录"
-                        className="flex shrink-0 cursor-pointer items-center border-l border-base-300/70 px-2.5 text-muted transition-colors hover:bg-error/10 hover:text-error"
+                        className="flex shrink-0 cursor-pointer items-center border-l border-base-300/70 px-2.5 text-muted transition-colors duration-300 ease-out hover:bg-error/10 hover:text-error"
                       >
                         <X size={14} aria-hidden="true" />
                       </button>
@@ -664,7 +664,7 @@ export function WeatherPage() {
                     return (
                       <div
                         key={d.fxDate}
-                        className="grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 transition-colors duration-[220ms] hover:bg-primary/5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
+                        className="grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 transition-colors duration-300 ease-out hover:bg-primary/5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
                       >
                         <div className="grid">
                           <strong>{formatWeekday(d.fxDate, idx)}</strong>

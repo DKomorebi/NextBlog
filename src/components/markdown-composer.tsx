@@ -41,7 +41,7 @@ function Tool({ label, icon: Icon, onClick, active = false, disabled = false, te
   return (
     <button
       type="button"
-      className={`btn btn-ghost btn-sm h-9 min-h-9 gap-1.5 rounded-lg px-2.5 font-normal ${active ? "bg-primary/10 text-primary" : "text-muted hover:text-base-content"}`}
+      className={`btn btn-ghost btn-sm h-9 min-h-9 gap-1.5 rounded-lg px-2.5 font-normal transition-all duration-300 ease-out ${active ? "bg-primary/10 text-primary" : "text-muted hover:text-base-content"}`}
       onClick={onClick}
       onMouseDown={(event) => event.preventDefault()}
       aria-label={label}

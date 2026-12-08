@@ -1,6 +1,7 @@
 import type { WeatherCity, WeatherHistoryItem, WeatherReport } from "@/types/weather";
 
-export const WEATHER_HISTORY_STORAGE_KEY = "fieldnotes.weather.history";
+export const WEATHER_HISTORY_STORAGE_KEY = "dimo.weather.history";
+export const LEGACY_WEATHER_HISTORY_STORAGE_KEY = "fieldnotes.weather.history";
 export const LEGACY_LAST_CITY_STORAGE_KEY = "fieldnotes.weather.lastCity";
 export const MAX_WEATHER_HISTORY = 10;
 
@@ -144,7 +145,10 @@ export function readWeatherHistory(
 ): WeatherHistoryItem[] {
   if (!storage) return [];
   try {
-    return parseWeatherHistory(storage.getItem(WEATHER_HISTORY_STORAGE_KEY));
+    const raw =
+      storage.getItem(WEATHER_HISTORY_STORAGE_KEY) ??
+      storage.getItem(LEGACY_WEATHER_HISTORY_STORAGE_KEY);
+    return parseWeatherHistory(raw);
   } catch {
     return [];
   }
@@ -170,6 +174,7 @@ export function clearWeatherHistory(
   if (!storage) return false;
   try {
     storage.removeItem(WEATHER_HISTORY_STORAGE_KEY);
+    storage.removeItem(LEGACY_WEATHER_HISTORY_STORAGE_KEY);
     return true;
   } catch {
     return false;

@@ -61,20 +61,21 @@ type Comment = {
 };
 
 const navLinkClass =
-  "btn btn-ghost btn-sm h-9 min-h-9 gap-1.5 px-1.5 font-normal text-muted hover:text-primary md:px-3 [&_svg]:opacity-75";
+  "btn btn-ghost btn-sm h-9 min-h-9 gap-1.5 px-1.5 font-normal text-muted transition-all duration-300 ease-out hover:bg-white/50 hover:text-primary group-data-[theme=dimo-dark]/theme:hover:bg-base-100/50 md:px-3 [&_svg]:opacity-75";
 const fieldLabelClass = "block text-sm";
-const textInputClass = "input mt-[7px] h-[46px] w-full text-[15px] hover:border-primary/40";
+const textInputClass =
+  "input mt-[7px] h-[46px] w-full text-[15px] transition-[border-color,box-shadow,background-color] duration-300 ease-out hover:border-primary/40";
 const metaRowClass =
   "flex flex-wrap items-center gap-3 text-[13px] text-muted md:gap-4";
 const panelCardClass =
   "card rounded-[18px] border border-base-300 bg-base-100 p-9 shadow-none";
 const headerClass =
-  "group/header sticky top-0 z-50 h-[114px] bg-base-100/90 transition-colors duration-[350ms] data-[scrolled]:pointer-events-none data-[scrolled]:bg-transparent max-md:h-[148px] max-[360px]:h-[184px]";
+  "group/header sticky top-0 z-50 h-[114px] bg-white/50 backdrop-blur-md backdrop-saturate-150 border-b border-base-300/60 group-data-[theme=dimo-dark]/theme:bg-base-200/55 transition-[background-color,border-color,backdrop-filter] duration-300 ease-out data-[scrolled]:pointer-events-none data-[scrolled]:border-transparent data-[scrolled]:bg-transparent data-[scrolled]:backdrop-blur-none max-md:h-[148px] max-[360px]:h-[184px]";
 const headerShellClass = [
   "navbar relative mx-auto w-full max-w-[1120px] min-h-[84px] flex-wrap justify-between gap-4 rounded-none border border-transparent bg-transparent p-[22px] md:min-h-[100px] md:gap-6 md:px-8 md:py-7",
-  "transition-[width,max-width,transform,padding,border-radius,background-color,border-color,box-shadow] duration-[380ms] ease-[cubic-bezier(.2,.75,.2,1)]",
+  "transition-[width,max-width,transform,padding,border-radius,background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-out",
   "group-data-[scrolled]/header:w-[calc(100%-32px)] group-data-[scrolled]/header:max-w-[1000px] group-data-[scrolled]/header:min-h-[70px] group-data-[scrolled]/header:gap-3 group-data-[scrolled]/header:rounded-[22px]",
-  "group-data-[scrolled]/header:border-base-300/80 group-data-[scrolled]/header:bg-base-100/96 group-data-[scrolled]/header:shadow-[0_16px_45px_#203b301c] group-data-[scrolled]/header:backdrop-blur-[18px] group-data-[scrolled]/header:backdrop-saturate-[1.25]",
+  "group-data-[scrolled]/header:border-base-300/80 group-data-[scrolled]/header:bg-white/55 group-data-[theme=dimo-dark]/theme:group-data-[scrolled]/header:bg-base-200/65 group-data-[scrolled]/header:shadow-[0_16px_45px_#203b301c] group-data-[scrolled]/header:backdrop-blur-xl group-data-[scrolled]/header:backdrop-saturate-150",
   "group-data-[scrolled]/header:px-5 group-data-[scrolled]/header:py-[11px] group-data-[scrolled]/header:translate-y-[10px] group-data-[scrolled]/header:pointer-events-auto",
   "max-md:group-data-[scrolled]/header:w-[calc(100%-20px)] max-md:group-data-[scrolled]/header:min-h-0 max-md:group-data-[scrolled]/header:gap-[5px] max-md:group-data-[scrolled]/header:rounded-[18px]",
   "max-md:group-data-[scrolled]/header:px-[14px] max-md:group-data-[scrolled]/header:py-2 max-md:group-data-[scrolled]/header:translate-y-2",
@@ -175,10 +176,13 @@ export function Header() {
     <header data-site-header className={headerClass}>
       <div className={headerShellClass}>
         <Link
-          className="font-serif text-[27px] tracking-[0.12em] text-base-content no-underline transition-colors duration-200 hover:text-primary hover:no-underline md:text-[30px] group-data-[scrolled]/header:text-[23px] md:group-data-[scrolled]/header:text-[25px]"
+          className="inline-flex items-baseline gap-2 font-serif text-[27px] tracking-[0.12em] text-base-content no-underline transition-colors duration-300 ease-out hover:text-primary hover:no-underline md:text-[30px] group-data-[scrolled]/header:text-[23px] md:group-data-[scrolled]/header:text-[25px]"
           href="/"
         >
-          拾页
+          <span>滴墨</span>
+          <span className="font-mono text-xs font-normal tracking-[0.18em] text-muted uppercase">
+            dimo
+          </span>
         </Link>
         <nav
           aria-label="主导航"
@@ -398,11 +402,11 @@ export function ArticleList({
         {!error &&
           items.map((a) => (
             <article
-              className="group/card card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:border-primary hover:shadow-[0_12px_32px_#00000008] focus-within:border-primary focus-within:shadow-[0_12px_32px_#00000008] md:p-7"
+              className="group/card card gap-0 rounded-[var(--radius-box)] border border-base-300 bg-surface p-6 shadow-none transition-[background-color,border-color,transform,box-shadow,backdrop-filter] duration-300 ease-out hover:-translate-y-1 hover:border-primary/60 hover:bg-white/50 hover:shadow-[0_16px_38px_#203b3018] hover:backdrop-blur-md hover:backdrop-saturate-150 focus-within:border-primary/60 focus-within:bg-white/50 focus-within:shadow-[0_16px_38px_#203b3018] focus-within:backdrop-blur-md group-data-[theme=dimo-dark]/theme:hover:bg-base-200/55 group-data-[theme=dimo-dark]/theme:focus-within:bg-base-200/55 md:p-7"
               key={a.id}
             >
               <div className={metaRowClass}>
-                <span className="badge badge-soft badge-primary h-auto px-2.5 py-[5px] text-[13px] font-normal">
+                <span className="badge badge-soft badge-primary h-auto px-2.5 py-[5px] text-[13px] font-normal transition-colors duration-300 ease-out">
                   <Folder size={13} aria-hidden="true" />
                   {a.category}
                 </span>
@@ -413,7 +417,7 @@ export function ArticleList({
               </div>
               <h2 className="mt-[18px] mb-3 text-[23px] leading-[1.6] md:text-2xl">
                 <Link
-                  className="text-base-content hover:text-primary hover:no-underline group-hover/card:text-primary group-focus-within/card:text-primary"
+                  className="text-base-content transition-colors duration-300 ease-out hover:text-primary hover:no-underline group-hover/card:text-primary group-focus-within/card:text-primary"
                   href={"/posts/" + a.slug}
                 >
                   {a.title}
@@ -766,7 +770,7 @@ export function ArticleReader({ slug }: { slug: string }) {
       )}
       <button
         type="button"
-        className={`btn btn-circle fixed right-[clamp(1rem,4vw,3.5rem)] bottom-[clamp(1.25rem,4vw,3rem)] z-40 border border-base-300 bg-base-100/85 text-primary shadow-[0_9px_28px_#162f251a] backdrop-blur-[12px] transition-[opacity,transform,background-color] duration-[220ms] hover:-translate-y-[3px] hover:bg-base-200 ${showBackToTop ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
+        className={`btn btn-circle fixed right-[clamp(1rem,4vw,3.5rem)] bottom-[clamp(1.25rem,4vw,3rem)] z-40 border border-base-300 bg-white/60 text-primary shadow-[0_9px_28px_#162f251a] backdrop-blur-md transition-[opacity,transform,background-color,border-color] duration-300 ease-out hover:-translate-y-[3px] hover:border-primary/50 hover:bg-white/80 group-data-[theme=dimo-dark]/theme:bg-base-200/70 group-data-[theme=dimo-dark]/theme:hover:bg-base-200/90 ${showBackToTop ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
         onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
         aria-label="回到顶部"
         title="回到顶部"

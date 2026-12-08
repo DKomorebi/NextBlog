@@ -101,7 +101,7 @@ export function createApp(
   });
   app.use(
     session({
-      name: "fieldnotes.sid",
+      name: "dimo.sid",
       secret: options.secret,
       store,
       resave: false,
@@ -274,7 +274,7 @@ export function createApp(
   app.post("/api/auth/logout", (req, res, next) => {
     req.session.destroy((e) => {
       if (e) return next(e);
-      res.clearCookie("fieldnotes.sid", {
+      res.clearCookie("dimo.sid", {
         httpOnly: true,
         sameSite: "lax",
         secure: !!options.production,

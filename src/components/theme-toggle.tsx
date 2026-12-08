@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Sun, Moon } from "lucide-react";
-import { THEME_KEY, LIGHT_THEME, DARK_THEME } from "@/lib/theme";
+import { THEME_KEY, LEGACY_THEME_KEY, LIGHT_THEME, DARK_THEME, normalizeTheme } from "@/lib/theme";
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false),
@@ -16,20 +16,15 @@ export function ThemeToggle() {
     const sync = () => {
       let saved: string | null = null;
       try {
-        saved = localStorage.getItem(THEME_KEY);
+        saved = localStorage.getItem(THEME_KEY) || localStorage.getItem(LEGACY_THEME_KEY);
       } catch {}
-      apply(
-        saved === LIGHT_THEME || saved === DARK_THEME
-          ? saved
-          : media.matches
-            ? DARK_THEME
-            : LIGHT_THEME,
-      );
+      const resolved = normalizeTheme(saved);
+      apply(resolved ?? (media.matches ? DARK_THEME : LIGHT_THEME));
     };
     sync();
     media.addEventListener("change", sync);
     const storage = (e: StorageEvent) => {
-      if (e.key === THEME_KEY || e.key === null) sync();
+      if (e.key === THEME_KEY || e.key === LEGACY_THEME_KEY || e.key === null) sync();
     };
     window.addEventListener("storage", storage);
     return () => {
@@ -92,7 +87,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-circle shrink-0 text-base-content max-md:absolute max-md:top-[22px] max-md:right-[22px] max-md:size-9 max-md:min-h-9 max-md:group-data-[scrolled]/header:top-2 max-md:group-data-[scrolled]/header:right-3 [&_svg]:stroke-[1.6]"
+      className="btn btn-ghost btn-circle shrink-0 text-base-content transition-all duration-300 ease-out max-md:absolute max-md:top-[22px] max-md:right-[22px] max-md:size-9 max-md:min-h-9 max-md:group-data-[scrolled]/header:top-2 max-md:group-data-[scrolled]/header:right-3 [&_svg]:stroke-[1.6]"
       aria-label={dark ? "切换浅色主题" : "切换深色主题"}
       aria-pressed={dark}
       disabled={busy}

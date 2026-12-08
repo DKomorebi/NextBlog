@@ -1,4 +1,4 @@
-# 拾页 Fieldnotes · 全栈博客
+# 滴墨 dimo · 全栈博客
 
 Next.js + Express + TypeScript + Tailwind CSS + DaisyUI + PostgreSQL + TypeORM。样式参考 dink 的宣纸与墨青风格，业务参考 SSM_demo 的登录态和评论权限。
 
@@ -14,7 +14,8 @@ Next.js + Express + TypeScript + Tailwind CSS + DaisyUI + PostgreSQL + TypeORM�
 - 登录后评论，作者可删除自己的评论，管理员可删除任意评论。
 - HttpOnly / SameSite Cookie、生产 Secure Cookie、CSRF 校验、密码哈希、请求限流与输入校验。
 - 数据库迁移、示例导入、管理员授权、并发编辑版本检查。
-- 宣纸墨青风格天气页 `/weather`：通过 Express 后端代理接入和风天气（QWeather v7），内置城市检索、实时指标、逐小时与 7 日温差预报、10 分钟缓存及未配 Key 时的离线演示模式。
+- 宣纸墨青风格天气页 `/weather`：通过 Express 后端代理接入和风天气（QWeather v7），内置城市检索、实时指标、逐小时与 7 日温差预报、本地持久化历史查询记录、10 分钟缓存及未配 Key 时的离线演示模式。
+- Tiptap v3 行内所见即所得 Markdown 编辑器、双主题 Mermaid 图表渲染器、全站 Tailwind CSS v4 平滑 `duration-300` 过渡与毛玻璃 Header / 文章卡片交互。
 
 ## 本机启动
 

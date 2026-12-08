@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { WeatherReport } from "../types/weather";
 import {
   LEGACY_LAST_CITY_STORAGE_KEY,
+  LEGACY_WEATHER_HISTORY_STORAGE_KEY,
   MAX_WEATHER_HISTORY,
   WEATHER_HISTORY_STORAGE_KEY,
   clearWeatherHistory,
@@ -164,6 +165,26 @@ test("weather-history: 优先按历史记录恢复城市与 locationId，兼容�
     [LEGACY_LAST_CITY_STORAGE_KEY]: "成都",
   });
   assert.deepEqual(resolveInitialWeatherQuery(legacyStorage), { city: "成都" });
+
+  const legacyHistoryStorage = makeMemoryStorage({
+    [LEGACY_WEATHER_HISTORY_STORAGE_KEY]: JSON.stringify([
+      {
+        id: "id:101010100",
+        locationId: "101010100",
+        cityName: "北京",
+        locationLabel: "北京市 · 北京",
+        temp: "8",
+        text: "晴",
+        icon: "100",
+        mode: "qweather",
+        queriedAt: "2026-12-04T04:00:00.000Z",
+      },
+    ]),
+  });
+  assert.deepEqual(resolveInitialWeatherQuery(legacyHistoryStorage), {
+    city: "北京",
+    locationId: "101010100",
+  });
 
   const historyStorage = makeMemoryStorage({
     [LEGACY_LAST_CITY_STORAGE_KEY]: "成都",

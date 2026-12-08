@@ -112,19 +112,19 @@ export function PageAtmosphere() {
       <div ref={atmosphereRef} className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <span
           data-ink-wash
-          className={`${washBase} -top-[24vw] -left-[16vw] w-[min(64vw,860px)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-primary)_17%,transparent),transparent_70%)] group-data-[theme=fieldnotes-dark]/theme:opacity-55`}
+          className={`${washBase} -top-[24vw] -left-[16vw] w-[min(64vw,860px)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-primary)_17%,transparent),transparent_70%)] group-data-[theme=dimo-dark]/theme:opacity-55`}
         />
         <span
           data-ink-wash
-          className={`${washBase} top-[10vh] -right-[18vw] w-[min(54vw,740px)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-info)_12%,transparent),transparent_72%)] group-data-[theme=fieldnotes-dark]/theme:opacity-65`}
+          className={`${washBase} top-[10vh] -right-[18vw] w-[min(54vw,740px)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-info)_12%,transparent),transparent_72%)] group-data-[theme=dimo-dark]/theme:opacity-65`}
         />
         <span
           data-ink-wash
-          className={`${washBase} -bottom-[27vw] left-[30vw] w-[min(56vw,720px)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-warning)_10%,transparent),transparent_72%)] group-data-[theme=fieldnotes-dark]/theme:opacity-50`}
+          className={`${washBase} -bottom-[27vw] left-[30vw] w-[min(56vw,720px)] bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-warning)_10%,transparent),transparent_72%)] group-data-[theme=dimo-dark]/theme:opacity-50`}
         />
         <span
           ref={glowRef}
-          className="fixed top-0 left-0 size-[300px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-primary)_17%,transparent),color-mix(in_srgb,var(--color-info)_7%,transparent)_38%,transparent_72%)] opacity-0 blur-[14px] will-change-transform transition-opacity duration-[360ms] data-active:opacity-100 group-data-[theme=fieldnotes-dark]/theme:data-active:opacity-60 motion-reduce:hidden [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden"
+          className="fixed top-0 left-0 size-[300px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-primary)_17%,transparent),color-mix(in_srgb,var(--color-info)_7%,transparent)_38%,transparent_72%)] opacity-0 blur-[14px] will-change-transform transition-opacity duration-[360ms] data-active:opacity-100 group-data-[theme=dimo-dark]/theme:data-active:opacity-60 motion-reduce:hidden [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden"
         />
       </div>
       <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 origin-left scale-x-[var(--page-progress,0)] bg-primary/80" aria-hidden="true" />

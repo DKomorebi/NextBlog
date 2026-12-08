@@ -8,7 +8,7 @@ export function HomeHero() {
       <div className="hero-content block max-w-none p-0 text-left">
         <h1
           id="home-title"
-          aria-label="落笔成文，拾页成光。"
+          aria-label="落笔成文，滴墨成光。"
           className="m-0 text-[clamp(42px,10vw,58px)] leading-[1.35] font-medium tracking-[0.035em] md:text-[clamp(42px,5.6vw,76px)]"
         >
           <span className="block overflow-hidden pb-[0.08em]">
@@ -16,15 +16,15 @@ export function HomeHero() {
           </span>
           <span className="block overflow-hidden pb-[0.08em]">
             <span className="block animate-hero-reveal [animation-delay:160ms]">
-              拾页<span className="text-primary">成光。</span>
+              滴墨<span className="text-primary">成光。</span>
             </span>
           </span>
         </h1>
         <p className="mt-6 mb-0 animate-hero-reveal text-base text-muted [animation-delay:320ms] [animation-duration:1s] md:mt-[30px] md:text-[17px]">
-          记录技术与生活。
+          dimo · 记录技术与生活。
         </p>
         <a
-          className="btn btn-outline mt-[26px] min-h-[42px] animate-hero-reveal border-[#abbab0] px-[22px] font-normal text-primary [animation-delay:420ms] [animation-duration:1s] hover:border-primary hover:bg-primary hover:text-primary-content md:mt-8"
+          className="btn btn-outline mt-[26px] min-h-[42px] animate-hero-reveal border-[#abbab0] px-[22px] font-normal text-primary transition-all duration-300 ease-out [animation-delay:420ms] [animation-duration:1s] hover:border-primary hover:bg-primary hover:text-primary-content md:mt-8"
           href="#articles"
         >
           开始阅读

@@ -36,7 +36,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-xs gap-1.5 font-normal"
+      className="btn btn-ghost btn-xs gap-1.5 font-normal transition-all duration-300 ease-out"
       aria-label={label}
       title={label}
       onClick={async () => {
