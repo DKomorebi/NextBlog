@@ -31,7 +31,14 @@ import {
   ArrowLeft,
   Upload,
 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { parseAsString, useQueryState, useQueryStates } from "nuqs";
+import {
+  articleListParsers,
+  commentPageParser,
+  normalizePageNumber,
+  safeRedirectTarget,
+} from "@/lib/search-params";
 import { Markdown } from "./markdown-renderer";
 import { MarkdownComposer } from "./markdown-composer";
 
@@ -251,39 +258,52 @@ export function ArticleList({
   manage?: boolean;
 }) {
   const { session, loading } = useContext(Context);
+  const [{ q, category, page: rawPage }, setQuery] = useQueryStates(
+    articleListParsers,
+    {
+      clearOnDefault: true,
+      history: "replace",
+    },
+  );
+  const page = normalizePageNumber(rawPage);
+  const [draftQ, setDraftQ] = useState(q);
   const [items, setItems] = useState<Article[]>([]),
-    [q, setQ] = useState(""),
-    [category, setCategory] = useState(""),
     [categories, setCategories] = useState<{ name: string }[]>([]),
-    [page, setPage] = useState(1),
     [total, setTotal] = useState(0),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(true),
     [revision, setRevision] = useState(0);
   useEffect(() => {
+    setDraftQ(q);
+  }, [q]);
+  useEffect(() => {
+    if (draftQ === q) return;
+    const timer = window.setTimeout(() => {
+      void setQuery({ q: draftQ, page: 1 });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [draftQ, q, setQuery]);
+  useEffect(() => {
     let alive = true;
-    const timer = setTimeout(() => {
-      setBusy(true);
-      api<{ items: Article[]; total: number }>(
-        `/articles?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&page=${page}`,
-      )
-        .then((r) => {
-          if (alive) {
-            setItems(r.items);
-            setTotal(r.total);
-            setError("");
-          }
-        })
-        .catch((e) => {
-          if (alive) setError(e.message);
-        })
-        .finally(() => {
-          if (alive) setBusy(false);
-        });
-    }, 200);
+    setBusy(true);
+    api<{ items: Article[]; total: number }>(
+      `/articles?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&page=${page}`,
+    )
+      .then((r) => {
+        if (alive) {
+          setItems(r.items);
+          setTotal(r.total);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (alive) setError(e.message);
+      })
+      .finally(() => {
+        if (alive) setBusy(false);
+      });
     return () => {
       alive = false;
-      clearTimeout(timer);
     };
   }, [q, category, page, revision]);
   useEffect(() => {
@@ -295,7 +315,7 @@ export function ArticleList({
     if (!confirm(`确定删除「${a.title}」及其评论？`)) return;
     try {
       await api("/articles/" + a.id, "DELETE", undefined, session.csrf);
-      setPage(1);
+      await setQuery({ page: 1 });
       setRevision((n) => n + 1);
     } catch (e) {
       setError((e as Error).message);
@@ -340,11 +360,8 @@ export function ArticleList({
           <input
             className="input m-0 h-[46px] w-full bg-transparent pl-[42px] text-[15px] hover:border-primary/40"
             placeholder="搜索文章或正文…"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
+            value={draftQ}
+            onChange={(e) => setDraftQ(e.target.value)}
           />
         </label>
         <label className="block flex-1 text-sm md:flex-none">
@@ -353,8 +370,10 @@ export function ArticleList({
             className="select h-[46px] w-full min-w-[140px] bg-transparent text-[15px] hover:border-primary/40"
             value={category}
             onChange={(e) => {
-              setCategory(e.target.value);
-              setPage(1);
+              void setQuery(
+                { category: e.target.value, page: 1 },
+                { history: "push" },
+              );
             }}
           >
             <option value="">全部分类</option>
@@ -383,9 +402,8 @@ export function ArticleList({
           <button
             className="btn btn-ghost btn-sm font-medium"
             onClick={() => {
-              setQ("");
-              setCategory("");
-              setPage(1);
+              setDraftQ("");
+              void setQuery(null);
             }}
           >
             清空筛选
@@ -456,7 +474,9 @@ export function ArticleList({
           <button
             className="btn btn-ghost btn-sm font-medium"
             disabled={busy || page === 1}
-            onClick={() => setPage((n) => n - 1)}
+            onClick={() =>
+              void setQuery({ page: Math.max(1, page - 1) }, { history: "push" })
+            }
           >
             上一页
           </button>
@@ -466,7 +486,9 @@ export function ArticleList({
           <button
             className="btn btn-ghost btn-sm font-medium"
             disabled={busy || page * 10 >= total}
-            onClick={() => setPage((n) => n + 1)}
+            onClick={() =>
+              void setQuery({ page: page + 1 }, { history: "push" })
+            }
           >
             下一页
           </button>
@@ -502,6 +524,8 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     return () => window.clearInterval(timer);
   }, [register]);
   const router = useRouter();
+  const [nextPath] = useQueryState("next", parseAsString);
+  const redirectTarget = safeRedirectTarget(nextPath);
   async function sendCode() {
     if (sendingRef.current || Date.now() < retryAt.current) return;
     const email = formRef.current?.elements.namedItem("email");
@@ -560,7 +584,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           session.csrf,
         ),
       );
-      router.push("/");
+      router.push(redirectTarget);
     } catch (e) {
       setError((e as Error).message);
       await refresh();
@@ -699,7 +723,14 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           </button>
           <p className="m-0 text-sm">
             {register ? "已有账号？" : "还没有账号？"}{" "}
-            <Link href={register ? "/login" : "/register"}>
+            <Link
+              href={
+                (register ? "/login" : "/register") +
+                (redirectTarget !== "/"
+                  ? `?next=${encodeURIComponent(redirectTarget)}`
+                  : "")
+              }
+            >
               {register ? "去登录" : "创建账号"}
             </Link>
           </p>
@@ -765,7 +796,7 @@ export function ArticleReader({ slug }: { slug: string }) {
             </header>
             <Markdown content={article.content} />
           </article>
-          <Comments articleId={article.id} />
+          <Comments articleId={article.id} articleSlug={article.slug} />
         </>
       )}
       <button
@@ -783,11 +814,18 @@ export function ArticleReader({ slug }: { slug: string }) {
   );
 }
 
-function Comments({ articleId }: { articleId: string }) {
+function Comments({
+  articleId,
+  articleSlug,
+}: {
+  articleId: string;
+  articleSlug: string;
+}) {
   const { session } = useContext(Context);
+  const [rawPage, setPage] = useQueryState("cp", commentPageParser);
+  const page = normalizePageNumber(rawPage);
   const [items, setItems] = useState<Comment[]>([]),
     [total, setTotal] = useState(0),
-    [page, setPage] = useState(1),
     [content, setContent] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -822,7 +860,7 @@ function Comments({ articleId }: { articleId: string }) {
         session.csrf,
       );
       setContent("");
-      setPage(1);
+      await setPage(1);
       setRevision((n) => n + 1);
     } catch (e) {
       setError((e as Error).message);
@@ -834,7 +872,7 @@ function Comments({ articleId }: { articleId: string }) {
     if (!confirm("确定删除这条评论？")) return;
     try {
       await api("/comments/" + id, "DELETE", undefined, session.csrf);
-      setPage(1);
+      await setPage(1);
       setRevision((n) => n + 1);
     } catch (e) {
       setError((e as Error).message);
@@ -871,8 +909,8 @@ function Comments({ articleId }: { articleId: string }) {
         </form>
       ) : (
         <p className="alert my-[18px] block text-sm shadow-none [&_a]:mx-[3px]">
-          <Link href="/login">登录</Link> 后参与讨论，也可以{" "}
-          <Link href="/register">注册账号</Link>。
+          <Link href={`/login?next=${encodeURIComponent("/posts/" + articleSlug)}`}>登录</Link> 后参与讨论，也可以{" "}
+          <Link href={`/register?next=${encodeURIComponent("/posts/" + articleSlug)}`}>注册账号</Link>。
         </p>
       )}
       {items.map((c) => (
@@ -902,7 +940,7 @@ function Comments({ articleId }: { articleId: string }) {
           <button
             className="btn btn-ghost btn-sm font-medium"
             disabled={page === 1}
-            onClick={() => setPage((n) => n - 1)}
+            onClick={() => void setPage(Math.max(1, page - 1))}
           >
             上一页
           </button>
@@ -912,7 +950,7 @@ function Comments({ articleId }: { articleId: string }) {
           <button
             className="btn btn-ghost btn-sm font-medium"
             disabled={page * 30 >= total}
-            onClick={() => setPage((n) => n + 1)}
+            onClick={() => void setPage(page + 1)}
           >
             下一页
           </button>
@@ -932,8 +970,10 @@ const blank = {
 
 export function Editor({ id }: { id?: string }) {
   const { session, loading } = useContext(Context);
-  const slug = useSearchParams().get("slug");
+  const [slug] = useQueryState("slug", parseAsString);
   const router = useRouter();
+  const [nextPath] = useQueryState("next", parseAsString);
+  const redirectTarget = safeRedirectTarget(nextPath);
   const [form, setForm] = useState(blank),
     [version, setVersion] = useState(1),
     [ready, setReady] = useState(!id),

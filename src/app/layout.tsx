@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Header, SessionProvider } from "@/components/full-blog";
 import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
@@ -21,15 +22,17 @@ export default function RootLayout({
       </head>
       <body>
         <PageAtmosphere />
-        <SessionProvider>
-          <Header />
-          <main className="relative z-10 mx-auto min-h-[72vh] max-w-[1040px] px-[22px] pb-[50px] md:px-[30px] md:pb-[70px]">
-            {children}
-          </main>
-          <footer className="relative z-10 mx-[22px] max-w-[980px] border-t border-base-300 pt-[26px] pb-10 font-serif text-sm text-muted md:mx-auto">
-            <span>滴墨 · dimo</span>
-          </footer>
-        </SessionProvider>
+        <NuqsAdapter>
+          <SessionProvider>
+            <Header />
+            <main className="relative z-10 mx-auto min-h-[72vh] max-w-[1040px] px-[22px] pb-[50px] md:px-[30px] md:pb-[70px]">
+              {children}
+            </main>
+            <footer className="relative z-10 mx-[22px] max-w-[980px] border-t border-base-300 pt-[26px] pb-10 font-serif text-sm text-muted md:mx-auto">
+              <span>滴墨 · dimo</span>
+            </footer>
+          </SessionProvider>
+        </NuqsAdapter>
       </body>
     </html>
   );

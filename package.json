@@ -14,8 +14,8 @@
     "db:migrate": "tsx server/manage.ts migrate",
     "db:seed": "tsx server/manage.ts seed",
     "admin": "tsx server/manage.ts admin",
-    "test:api": "tsx --test server/app.test.ts server/registration.test.ts server/weather.test.ts src/lib/weather-history.test.ts",
-    "test:weather": "tsx --test server/weather.test.ts src/lib/weather-history.test.ts"
+    "test:api": "tsx --test server/app.test.ts server/registration.test.ts server/weather.test.ts src/lib/weather-history.test.ts src/lib/search-params.test.ts",
+    "test:weather": "tsx --test server/weather.test.ts src/lib/weather-history.test.ts src/lib/search-params.test.ts"
   },
   "dependencies": {
     "@tiptap/extension-image": "^3.35.1",
@@ -41,6 +41,7 @@
     "mermaid": "^12.4.1",
     "next": "^16.0.0",
     "nodemailer": "^10.6.1",
+    "nuqs": "^2.10.3",
     "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

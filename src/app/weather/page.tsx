@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { WeatherPage } from "@/components/weather-page";
 
 export const metadata = {
@@ -6,5 +7,9 @@ export const metadata = {
 };
 
 export default function WeatherRoute() {
-  return <WeatherPage />;
+  return (
+    <Suspense fallback={<p className="py-10 text-muted">正在加载天气页面…</p>}>
+      <WeatherPage />
+    </Suspense>
+  );
 }

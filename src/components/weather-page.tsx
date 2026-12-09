@@ -27,8 +27,10 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import { useQueryStates } from "nuqs";
 import {
   LEGACY_LAST_CITY_STORAGE_KEY,
+  LEGACY_WEATHER_HISTORY_STORAGE_KEY,
   MAX_WEATHER_HISTORY,
   WEATHER_HISTORY_STORAGE_KEY,
   clearWeatherHistory,
@@ -39,6 +41,7 @@ import {
   upsertWeatherHistory,
   writeWeatherHistory,
 } from "@/lib/weather-history";
+import { weatherParsers } from "@/lib/search-params";
 import type { WeatherCity, WeatherHistoryItem, WeatherReport } from "@/types/weather";
 
 const HOT_CITIES = ["杭州", "北京", "上海", "深圳", "成都", "广州", "西安", "武汉"];
@@ -108,9 +111,14 @@ function formatWeekday(ymd: string, index: number): string {
 }
 
 export function WeatherPage() {
-  const [inputCity, setInputCity] = useState("杭州");
-  const [activeCity, setActiveCity] = useState("杭州");
-  const [activeLocationId, setActiveLocationId] = useState<string | undefined>(undefined);
+  const [urlQuery, setUrlQuery] = useQueryStates(weatherParsers, {
+    history: "push",
+  });
+  const [inputCity, setInputCity] = useState(urlQuery.city || "杭州");
+  const [activeCity, setActiveCity] = useState(urlQuery.city || "杭州");
+  const [activeLocationId, setActiveLocationId] = useState<string | undefined>(
+    urlQuery.locationId || undefined,
+  );
   const [report, setReport] = useState<WeatherReport | null>(null);
   const [candidates, setCandidates] = useState<WeatherCity[]>([]);
   const [history, setHistory] = useState<WeatherHistoryItem[]>([]);
@@ -121,6 +129,7 @@ export function WeatherPage() {
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const historyRef = useRef<WeatherHistoryItem[]>([]);
+  const skipNextUrlKeyRef = useRef<string | null>(null);
 
   function commitHistory(next: WeatherHistoryItem[]) {
     historyRef.current = next;
@@ -168,6 +177,18 @@ export function WeatherPage() {
       } catch {
         // 忽略受限存储环境
       }
+
+      // 将标准化的城市名与精确 locationId 静默回写至 URL，便于分享与刷新保持
+      if (
+        urlQuery.city !== typed.location.name ||
+        urlQuery.locationId !== typed.location.id
+      ) {
+        skipNextUrlKeyRef.current = `${typed.location.name}|${typed.location.id}`;
+        void setUrlQuery(
+          { city: typed.location.name, locationId: typed.location.id },
+          { history: "replace" },
+        );
+      }
     } catch (e) {
       if ((e as { name?: string })?.name === "AbortError") return;
       if (reqId !== requestIdRef.current) return;
@@ -183,12 +204,12 @@ export function WeatherPage() {
     setHistory(savedHistory);
     setHistoryReady(true);
 
-    const initial = resolveInitialWeatherQuery();
-    setInputCity(initial.city);
-    void loadWeather(initial);
-
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === WEATHER_HISTORY_STORAGE_KEY) {
+      if (
+        event.key === null ||
+        event.key === WEATHER_HISTORY_STORAGE_KEY ||
+        event.key === LEGACY_WEATHER_HISTORY_STORAGE_KEY
+      ) {
         const latest = readWeatherHistory();
         historyRef.current = latest;
         setHistory(latest);
@@ -200,6 +221,27 @@ export function WeatherPage() {
       window.removeEventListener("storage", handleStorage);
     };
   }, []);
+
+  useEffect(() => {
+    const urlCity = urlQuery.city?.trim() || undefined;
+    const urlLocId = urlQuery.locationId?.trim() || undefined;
+
+    if (urlCity || urlLocId) {
+      const currentKey = `${urlCity ?? ""}|${urlLocId ?? ""}`;
+      if (skipNextUrlKeyRef.current === currentKey) {
+        skipNextUrlKeyRef.current = null;
+        return;
+      }
+      if (urlCity) setInputCity(urlCity);
+      void loadWeather({ city: urlCity, locationId: urlLocId });
+      return;
+    }
+
+    // URL 未指定城市时，回退使用 localStorage 历史记录恢复上次查询的城市
+    const initial = resolveInitialWeatherQuery();
+    setInputCity(initial.city);
+    void loadWeather(initial);
+  }, [urlQuery.city, urlQuery.locationId]);
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault();
@@ -216,9 +258,17 @@ export function WeatherPage() {
       if (res.ok && Array.isArray(data?.items) && data.items.length > 1) {
         setCandidates(data.items as WeatherCity[]);
         const first = data.items[0] as WeatherCity;
-        await loadWeather({ city: first.name, locationId: first.id });
+        if (urlQuery.city === first.name && urlQuery.locationId === first.id) {
+          await loadWeather({ city: first.name, locationId: first.id });
+        } else {
+          await setUrlQuery({ city: first.name, locationId: first.id });
+        }
       } else {
-        await loadWeather({ city: q });
+        if (urlQuery.city === q && !urlQuery.locationId) {
+          await loadWeather({ city: q });
+        } else {
+          await setUrlQuery({ city: q, locationId: null });
+        }
       }
     } finally {
       setSearching(false);
@@ -227,15 +277,24 @@ export function WeatherPage() {
 
   function handleSelectCity(city: WeatherCity) {
     setCandidates([]);
-    void loadWeather({ city: city.name, locationId: city.id });
+    if (urlQuery.city === city.name && urlQuery.locationId === city.id) {
+      void loadWeather({ city: city.name, locationId: city.id });
+    } else {
+      void setUrlQuery({ city: city.name, locationId: city.id });
+    }
   }
 
   function handleSelectHistory(item: WeatherHistoryItem) {
     setCandidates([]);
-    void loadWeather({
-      city: item.cityName,
-      locationId: item.locationId || undefined,
-    });
+    const nextLocId = item.locationId || null;
+    if (urlQuery.city === item.cityName && urlQuery.locationId === nextLocId) {
+      void loadWeather({
+        city: item.cityName,
+        locationId: item.locationId || undefined,
+      });
+    } else {
+      void setUrlQuery({ city: item.cityName, locationId: nextLocId });
+    }
   }
 
   function handleRemoveHistory(id: string) {
@@ -334,7 +393,11 @@ export function WeatherPage() {
               className={chipClass(activeCity === city)}
               onClick={() => {
                 setCandidates([]);
-                void loadWeather({ city });
+                if (urlQuery.city === city && !urlQuery.locationId) {
+                  void loadWeather({ city });
+                } else {
+                  void setUrlQuery({ city, locationId: null });
+                }
               }}
             >
               {city}
