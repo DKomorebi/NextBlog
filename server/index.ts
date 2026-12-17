@@ -9,12 +9,13 @@ async function main() {
     production: process.env.NODE_ENV === "production",
     mailer: createRegistrationMailer(),
   });
+  const host = process.env.API_HOST || "127.0.0.1";
   const server = app.listen(
     Number(process.env.API_PORT ?? 4000),
-    "127.0.0.1",
+    host,
     () =>
       console.log(
-        "API ready: http://127.0.0.1:" + (process.env.API_PORT ?? 4000),
+        "API ready: http://" + host + ":" + (process.env.API_PORT ?? 4000),
       ),
   );
   for (const signal of ["SIGINT", "SIGTERM"])

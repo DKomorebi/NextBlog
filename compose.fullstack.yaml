@@ -1,0 +1,69 @@
+# ==============================================================================
+# 滴墨（NextBlog）全栈一体部署编排文件：PostgreSQL 18 + (Next.js 16 + Express)
+# 启动命令：docker compose -f compose.fullstack.yaml --env-file .env.docker up -d --build
+# ==============================================================================
+
+services:
+  db:
+    image: postgres:18
+    container_name: dimo-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fieldnotes}
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env.docker 中设置 POSTGRES_PASSWORD}
+      TZ: Asia/Shanghai
+    volumes:
+      - blog_pg:/var/lib/postgresql
+    networks:
+      - fullstack_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-blog} -d $${POSTGRES_DB:-fieldnotes}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        API_ORIGIN: http://127.0.0.1:4000
+    image: dimo-fullstack:latest
+    container_name: dimo-fullstack
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      PORT: 3000
+      API_HOST: 127.0.0.1
+      API_PORT: 4000
+      API_ORIGIN: http://127.0.0.1:4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fieldnotes}
+      SESSION_SECRET: ${SESSION_SECRET:?请在 .env.docker 中设置至少 32 位的 SESSION_SECRET}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      QWEATHER_API_HOST: ${QWEATHER_API_HOST:-}
+      QWEATHER_API_KEY: ${QWEATHER_API_KEY:-}
+      QWEATHER_GEO_HOST: ${QWEATHER_GEO_HOST:-}
+      WEATHER_MOCK_FALLBACK: ${WEATHER_MOCK_FALLBACK:-true}
+      WEATHER_CACHE_TTL_MS: ${WEATHER_CACHE_TTL_MS:-600000}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    networks:
+      - fullstack_net
+
+volumes:
+  blog_pg:
+
+networks:
+  fullstack_net:
+    driver: bridge
