@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useI18n } from "@/components/language-provider";
 
 async function copyText(value: string) {
   if (navigator.clipboard?.writeText) {
@@ -21,10 +22,11 @@ async function copyText(value: string) {
   field.select();
   const copied = document.execCommand("copy");
   field.remove();
-  if (!copied) throw new Error("复制失败");
+  if (!copied) throw new Error("copy_failed");
 }
 
 export function CopyButton({ value, label }: { value: string; label: string }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<"idle" | "done" | "failed">("idle");
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       }}
     >
       {status === "done" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      {status === "done" ? "已复制" : status === "failed" ? "复制失败" : "复制"}
+      {status === "done" ? t.common.copied : status === "failed" ? t.common.copyFailed : t.common.copy}
     </button>
   );
 }

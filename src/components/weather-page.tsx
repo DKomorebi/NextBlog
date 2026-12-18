@@ -41,10 +41,15 @@ import {
   upsertWeatherHistory,
   writeWeatherHistory,
 } from "@/lib/weather-history";
+import {
+  HOT_CITY_ITEMS,
+  formatLocaleDateTime,
+  formatLocaleHour,
+  formatLocaleWeekday,
+} from "@/lib/i18n";
+import { useI18n } from "@/components/language-provider";
 import { weatherParsers } from "@/lib/search-params";
 import type { WeatherCity, WeatherHistoryItem, WeatherReport } from "@/types/weather";
-
-const HOT_CITIES = ["杭州", "北京", "上海", "深圳", "成都", "广州", "西安", "武汉"];
 
 const chipClass = (active: boolean) =>
   `btn btn-ghost min-h-8 h-8 rounded-full border px-3.5 text-[13px] transition-[background-color,border-color,color,transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 ${
@@ -81,36 +86,8 @@ function WeatherIcon({
   return <CloudSun {...props} />;
 }
 
-function formatHour(iso: string): string {
-  const match = iso.match(/T(\d{2}:\d{2})/);
-  if (match) return match[1];
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
-function formatWeekday(ymd: string, index: number): string {
-  if (index === 0) return "今天";
-  if (index === 1) return "明天";
-  const d = new Date(`${ymd}T00:00:00+08:00`);
-  if (Number.isNaN(d.getTime())) return ymd;
-  const names = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-  return names[d.getDay()] ?? ymd;
-}
-
 export function WeatherPage() {
+  const { locale, t } = useI18n();
   const [urlQuery, setUrlQuery] = useQueryStates(weatherParsers, {
     history: "push",
   });
@@ -160,9 +137,9 @@ export function WeatherPage() {
         cache: "no-store",
         signal: controller.signal,
       });
-      const data = await res.json().catch(() => ({ message: "天气服务响应异常" }));
+      const data = await res.json().catch(() => ({ message: t.weather.serviceError }));
       if (!res.ok) {
-        throw new Error(data.details?.join("；") || data.message || "获取天气失败");
+        throw new Error(data.details?.join("；") || data.message || t.weather.fetchFailed);
       }
       if (reqId !== requestIdRef.current) return;
 
@@ -192,7 +169,7 @@ export function WeatherPage() {
     } catch (e) {
       if ((e as { name?: string })?.name === "AbortError") return;
       if (reqId !== requestIdRef.current) return;
-      setError((e as Error).message || "获取天气失败，请稍后重试");
+      setError((e as Error).message || t.weather.fetchFailed);
     } finally {
       if (reqId === requestIdRef.current) setLoading(false);
     }
@@ -325,19 +302,17 @@ export function WeatherPage() {
       <section className="flex flex-wrap items-end justify-between gap-4 border-b border-base-300 pb-[18px]">
         <div>
           <p className="m-0 mb-1.5 text-xs tracking-[0.14em] text-primary uppercase">
-            QWeather · 后端代理接入
+            {t.weather.kicker}
           </p>
-          <h1 className="m-0">今日天色</h1>
-          <p className="mt-2 mb-0 text-[15px] text-muted">
-            通过 Express 代理调用和风天气 v7 接口，展示实时气象、逐小时变化与未来七日预报。
-          </p>
+          <h1 className="m-0">{t.weather.title}</h1>
+          <p className="mt-2 mb-0 text-[15px] text-muted">{t.weather.lead}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {report && (
             <span
               className={`badge ${report.mode === "qweather" ? "badge-primary" : "badge-outline"}`}
             >
-              {report.mode === "qweather" ? "和风天气实时" : "离线演示模式"}
+              {report.mode === "qweather" ? t.weather.liveBadge : t.weather.mockBadge}
             </span>
           )}
           <button
@@ -353,12 +328,12 @@ export function WeatherPage() {
             disabled={loading}
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-            刷新数据
+            {t.weather.refresh}
           </button>
         </div>
       </section>
 
-      <section className="grid gap-3" aria-label="城市查询">
+      <section className="grid gap-3" aria-label={t.weather.searchSectionAria}>
         <form className="flex flex-wrap gap-2.5" onSubmit={handleSearch}>
           <div className="relative flex-1 basis-[260px]">
             <Search
@@ -371,9 +346,9 @@ export function WeatherPage() {
               className="input input-bordered h-[46px] w-full pl-[42px] text-[15px] hover:border-primary/40"
               value={inputCity}
               onChange={(e) => setInputCity(e.target.value)}
-              placeholder="输入城市或区县名称，例如：杭州、西湖、北京..."
+              placeholder={t.weather.inputPlaceholder}
               maxLength={60}
-              aria-label="城市名称"
+              aria-label={t.weather.inputAria}
             />
           </div>
           <button
@@ -381,26 +356,26 @@ export function WeatherPage() {
             className="btn btn-primary h-[46px] font-medium"
             disabled={loading || searching || !inputCity.trim()}
           >
-            {searching ? "检索中..." : "查询天气"}
+            {searching ? t.weather.searching : t.weather.searchBtn}
           </button>
         </form>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="热门城市快捷切换">
-          {HOT_CITIES.map((city) => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t.weather.hotCitiesAria}>
+          {HOT_CITY_ITEMS.map((item) => (
             <button
-              key={city}
+              key={item.query}
               type="button"
-              className={chipClass(activeCity === city)}
+              className={chipClass(activeCity === item.query)}
               onClick={() => {
                 setCandidates([]);
-                if (urlQuery.city === city && !urlQuery.locationId) {
-                  void loadWeather({ city });
+                if (urlQuery.city === item.query && !urlQuery.locationId) {
+                  void loadWeather({ city: item.query });
                 } else {
-                  void setUrlQuery({ city, locationId: null });
+                  void setUrlQuery({ city: item.query, locationId: null });
                 }
               }}
             >
-              {city}
+              {locale === "ja" ? item.ja : item.zh}
             </button>
           ))}
         </div>
@@ -409,9 +384,9 @@ export function WeatherPage() {
           <div
             className="grid gap-2 rounded-xl border border-base-300 bg-base-200 px-3.5 py-3"
             role="region"
-            aria-label="匹配城市候选"
+            aria-label={t.weather.candidatesAria}
           >
-            <span className="text-[13px] text-muted">匹配到多个地区，可精确选择：</span>
+            <span className="text-[13px] text-muted">{t.weather.candidatesLabel}</span>
             <div className="flex flex-wrap gap-2">
               {candidates.map((c) => (
                 <button
@@ -431,18 +406,18 @@ export function WeatherPage() {
           <div
             className="grid gap-3 rounded-2xl border border-base-300 bg-base-200/60 p-3.5 sm:p-4"
             role="region"
-            aria-label="历史查询记录"
+            aria-label={t.weather.historyAria}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-base-content">
                   <History size={15} className="text-primary" aria-hidden="true" />
-                  历史查询记录
+                  {t.weather.historyTitle}
                 </span>
                 <span className="badge badge-sm badge-ghost font-mono text-xs text-muted">
                   {history.length}/{MAX_WEATHER_HISTORY}
                 </span>
-                <span className="text-xs text-muted">点击任意记录可快速重新查询</span>
+                <span className="text-xs text-muted">{t.weather.historyHint}</span>
               </div>
               {history.length > 0 && (
                 <button
@@ -451,15 +426,13 @@ export function WeatherPage() {
                   onClick={handleClearHistory}
                 >
                   <Trash2 size={13} aria-hidden="true" />
-                  清空记录
+                  {t.weather.clearHistory}
                 </button>
               )}
             </div>
 
             {history.length === 0 ? (
-              <p className="m-0 text-[13px] text-muted">
-                暂无历史查询记录，查询任意城市后将自动记录在这里。
-              </p>
+              <p className="m-0 text-[13px] text-muted">{t.weather.emptyHistory}</p>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {history.map((item) => {
@@ -494,7 +467,7 @@ export function WeatherPage() {
                               </span>
                               {item.mode === "mock" && (
                                 <span className="rounded bg-base-200 px-1.5 py-0.5 text-[10px] text-muted">
-                                  演示
+                                  {t.weather.mockTag}
                                 </span>
                               )}
                             </div>
@@ -503,7 +476,7 @@ export function WeatherPage() {
                               <span aria-hidden="true">·</span>
                               <span className="inline-flex shrink-0 items-center gap-1">
                                 <Clock size={11} aria-hidden="true" />
-                                {formatDateTime(item.queriedAt)}
+                                {formatLocaleDateTime(item.queriedAt, locale)}
                               </span>
                             </div>
                           </div>
@@ -518,8 +491,8 @@ export function WeatherPage() {
                       <button
                         type="button"
                         onClick={() => handleRemoveHistory(item.id)}
-                        aria-label={`删除 ${item.cityName} 的历史记录`}
-                        title="删除此条记录"
+                        aria-label={t.weather.deleteHistoryAria(item.cityName)}
+                        title={t.weather.deleteHistoryTitle}
                         className="flex shrink-0 cursor-pointer items-center border-l border-base-300/70 px-2.5 text-muted transition-colors duration-300 ease-out hover:bg-error/10 hover:text-error"
                       >
                         <X size={14} aria-hidden="true" />
@@ -550,7 +523,7 @@ export function WeatherPage() {
       ))}
 
       {loading && !report ? (
-        <section className="grid gap-[18px]" aria-busy="true" aria-label="正在加载天气数据">
+        <section className="grid gap-[18px]" aria-busy="true" aria-label={t.weather.loadingAria}>
           <div className="h-[176px] animate-pulse rounded-[18px] bg-base-200" />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3.5">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -561,7 +534,9 @@ export function WeatherPage() {
       ) : (
         report && (
           <>
-            <section className={`${weatherSurfaceClass} flex flex-wrap items-stretch justify-between gap-6 rounded-[18px] border border-base-300 bg-base-200 bg-[radial-gradient(circle_at_90%_10%,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_48%)] p-5 md:p-7`}>
+            <section
+              className={`${weatherSurfaceClass} flex flex-wrap items-stretch justify-between gap-6 rounded-[18px] border border-base-300 bg-base-200 bg-[radial-gradient(circle_at_90%_10%,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_48%)] p-5 md:p-7`}
+            >
               <div className="grid gap-3.5">
                 <div className="flex flex-wrap items-center gap-2 text-primary">
                   <MapPin size={16} aria-hidden="true" />
@@ -581,10 +556,12 @@ export function WeatherPage() {
                     <div>
                       <div className="font-serif text-xl font-semibold">{report.now.text}</div>
                       <div className="text-[13.5px] text-muted">
-                        体感 {report.now.feelsLike}°C
-                        {todayForecast
-                          ? ` · 今日 ${todayForecast.tempMin}° ~ ${todayForecast.tempMax}°C`
-                          : ""}
+                        {t.weather.feelsLike(
+                          report.now.feelsLike,
+                          todayForecast
+                            ? { min: todayForecast.tempMin, max: todayForecast.tempMax }
+                            : undefined,
+                        )}
                       </div>
                     </div>
                   </div>
@@ -595,22 +572,33 @@ export function WeatherPage() {
                 {todayForecast && (
                   <div className="flex flex-wrap gap-4 text-base-content">
                     <span className="inline-flex items-center gap-1.5">
-                      <Sunrise size={15} aria-hidden="true" /> 日出 {todayForecast.sunrise}
+                      <Sunrise size={15} aria-hidden="true" /> {t.weather.sunrise}{" "}
+                      {todayForecast.sunrise}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Sunset size={15} aria-hidden="true" /> 日落 {todayForecast.sunset}
+                      <Sunset size={15} aria-hidden="true" /> {t.weather.sunset}{" "}
+                      {todayForecast.sunset}
                     </span>
                   </div>
                 )}
-                <div>观测时间：{formatDateTime(report.now.obsTime)}</div>
                 <div>
-                  同步状态：{report.cached ? "命中服务端缓存" : "最新拉取"} · 城市 ID{" "}
+                  {t.weather.obsTime}
+                  {formatLocaleDateTime(report.now.obsTime, locale)}
+                </div>
+                <div>
+                  {t.weather.syncStatus}
+                  {report.cached ? t.weather.cacheHit : t.weather.freshFetch} · {t.weather.cityId}{" "}
                   <code className="font-mono">{report.location.id}</code>
                 </div>
                 {report.fxLink && (
                   <div>
-                    <a className="btn btn-ghost btn-sm -ml-3 font-normal" href={report.fxLink} target="_blank" rel="noopener noreferrer">
-                      在和风天气查看完整详情 →
+                    <a
+                      className="btn btn-ghost btn-sm -ml-3 font-normal"
+                      href={report.fxLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t.weather.viewOnQWeather}
                     </a>
                   </div>
                 )}
@@ -619,11 +607,11 @@ export function WeatherPage() {
 
             <section
               className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3.5"
-              aria-label="核心气象指标"
+              aria-label={t.weather.metricsAria}
             >
               <article className={metricCardClass}>
                 <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                  <Droplets size={15} aria-hidden="true" /> 相对湿度
+                  <Droplets size={15} aria-hidden="true" /> {t.weather.humidity}
                 </span>
                 <strong className="font-serif text-xl font-semibold text-base-content">
                   {report.now.humidity}%
@@ -631,18 +619,18 @@ export function WeatherPage() {
               </article>
               <article className={metricCardClass}>
                 <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                  <Wind size={15} aria-hidden="true" /> 风向风力
+                  <Wind size={15} aria-hidden="true" /> {t.weather.wind}
                 </span>
                 <strong className="font-serif text-xl font-semibold text-base-content">
-                  {report.now.windDir} {report.now.windScale} 级
+                  {report.now.windDir} {report.now.windScale} {t.weather.windScaleUnit}
                 </strong>
                 <span className="inline-flex items-center gap-1 text-xs text-muted">
-                  风速 {report.now.windSpeed} km/h
+                  {t.weather.windSpeed(report.now.windSpeed)}
                 </span>
               </article>
               <article className={metricCardClass}>
                 <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                  <Umbrella size={15} aria-hidden="true" /> 小时降水
+                  <Umbrella size={15} aria-hidden="true" /> {t.weather.precip}
                 </span>
                 <strong className="font-serif text-xl font-semibold text-base-content">
                   {report.now.precip} mm
@@ -650,7 +638,7 @@ export function WeatherPage() {
               </article>
               <article className={metricCardClass}>
                 <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                  <Gauge size={15} aria-hidden="true" /> 大气压强
+                  <Gauge size={15} aria-hidden="true" /> {t.weather.pressure}
                 </span>
                 <strong className="font-serif text-xl font-semibold text-base-content">
                   {report.now.pressure} hPa
@@ -658,7 +646,7 @@ export function WeatherPage() {
               </article>
               <article className={metricCardClass}>
                 <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                  <Eye size={15} aria-hidden="true" /> 能见度
+                  <Eye size={15} aria-hidden="true" /> {t.weather.visibility}
                 </span>
                 <strong className="font-serif text-xl font-semibold text-base-content">
                   {report.now.vis} km
@@ -666,7 +654,7 @@ export function WeatherPage() {
               </article>
               <article className={metricCardClass}>
                 <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                  <Thermometer size={15} aria-hidden="true" /> 云量 / 坐标
+                  <Thermometer size={15} aria-hidden="true" /> {t.weather.cloudCoord}
                 </span>
                 <strong className="font-serif text-xl font-semibold text-base-content">
                   {report.now.cloud}%
@@ -683,8 +671,8 @@ export function WeatherPage() {
             {report.hourly.length > 0 && (
               <section className="grid gap-3.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="m-0 text-xl">未来逐小时预报</h2>
-                  <span className="text-[13px] text-muted">按小时展示温度与降水概率</span>
+                  <h2 className="m-0 text-xl">{t.weather.hourlyTitle}</h2>
+                  <span className="text-[13px] text-muted">{t.weather.hourlySub}</span>
                 </div>
                 <div className="grid auto-cols-[minmax(92px,1fr)] grid-flow-col gap-2.5 overflow-x-auto pb-1.5">
                   {report.hourly.map((h) => (
@@ -692,11 +680,13 @@ export function WeatherPage() {
                       key={h.fxTime}
                       className={`${weatherSurfaceClass} grid justify-items-center gap-1.5 rounded-[14px] border border-base-300 bg-base-100 px-2.5 py-3.5`}
                     >
-                      <span className="text-[12.5px] text-muted">{formatHour(h.fxTime)}</span>
+                      <span className="text-[12.5px] text-muted">
+                        {formatLocaleHour(h.fxTime, locale)}
+                      </span>
                       <WeatherIcon code={h.icon} size={22} className="text-primary" />
                       <strong className="font-serif text-lg">{h.temp}°</strong>
                       <span className="text-[12.5px]">{h.text}</span>
-                      <span className="text-[11.5px] text-muted">降水 {h.pop}%</span>
+                      <span className="text-[11.5px] text-muted">{t.weather.pop(h.pop)}</span>
                     </div>
                   ))}
                 </div>
@@ -706,9 +696,9 @@ export function WeatherPage() {
             {report.daily.length > 0 && (
               <section className="grid gap-3.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="m-0 text-xl">未来 7 日预报</h2>
+                  <h2 className="m-0 text-xl">{t.weather.dailyTitle}</h2>
                   <span className="text-[13px] text-muted">
-                    区间条以本周最低温（{weekRange.min}°）至最高温（{weekRange.max}°）归一化
+                    {t.weather.dailySub(weekRange.min, weekRange.max)}
                   </span>
                 </div>
                 <div className="grid overflow-hidden rounded-2xl border border-base-300 bg-base-100 divide-y divide-base-300">
@@ -730,7 +720,7 @@ export function WeatherPage() {
                         className="grid grid-cols-2 items-center gap-2.5 px-[18px] py-3.5 transition-colors duration-300 ease-out hover:bg-primary/5 md:grid-cols-[96px_minmax(120px,1.2fr)_minmax(130px,1fr)_minmax(170px,1.4fr)] md:gap-3.5"
                       >
                         <div className="grid">
-                          <strong>{formatWeekday(d.fxDate, idx)}</strong>
+                          <strong>{formatLocaleWeekday(d.fxDate, idx, locale)}</strong>
                           <span className="text-xs text-muted">{d.fxDate.slice(5)}</span>
                         </div>
                         <div className="inline-flex items-center gap-2 text-sm">
@@ -741,14 +731,16 @@ export function WeatherPage() {
                           />
                           <span>
                             {d.textDay}
-                            {d.textNight && d.textNight !== d.textDay ? ` 转 ${d.textNight}` : ""}
+                            {d.textNight && d.textNight !== d.textDay
+                              ? ` ${t.weather.turnTo} ${d.textNight}`
+                              : ""}
                           </span>
                         </div>
                         <div className="col-span-full flex flex-wrap gap-2.5 text-[12.5px] text-muted md:col-span-1">
                           <span>
-                            {d.windDirDay} {d.windScaleDay} 级
+                            {d.windDirDay} {d.windScaleDay} {t.weather.windScaleUnit}
                           </span>
-                          <span>紫外线 {d.uvIndex}</span>
+                          <span>{t.weather.uvIndex(d.uvIndex)}</span>
                         </div>
                         <div className="col-span-full flex items-center gap-2.5 text-[13px] md:col-span-1">
                           <span className="min-w-[30px] text-right text-muted">{d.tempMin}°</span>
@@ -770,30 +762,36 @@ export function WeatherPage() {
               </section>
             )}
 
-            <details className={`${weatherSurfaceClass} rounded-[14px] border border-base-300 bg-base-200 px-[18px] py-3.5 text-[13.5px]`}>
+            <details
+              className={`${weatherSurfaceClass} rounded-[14px] border border-base-300 bg-base-200 px-[18px] py-3.5 text-[13.5px]`}
+            >
               <summary className="cursor-pointer font-semibold text-base-content">
-                和风天气预留接口与配置说明（开发调试参考）
+                {t.weather.devSummary}
               </summary>
               <div className="mt-3 grid gap-2.5 text-muted">
                 <p className="m-0">
-                  前端只请求同源后端代理接口{" "}
-                  <code className="font-mono text-base-content">GET {activeQueryUrl}</code>，由
-                  Express 经由 <code className="font-mono text-base-content">X-QW-Api-Key</code>{" "}
-                  请求头调用和风天气，不在浏览器暴露密钥。
+                  {t.weather.devLine1Prefix}{" "}
+                  <code className="font-mono text-base-content">GET {activeQueryUrl}</code>
+                  {t.weather.devLine1Middle}{" "}
+                  <code className="font-mono text-base-content">X-QW-Api-Key</code>{" "}
+                  {t.weather.devLine1Suffix}
                 </p>
                 <p className="m-0">
-                  在项目根目录 <code className="font-mono text-base-content">.env</code>{" "}
-                  中配置以下两项后重启 <code className="font-mono text-base-content">pnpm dev</code>
-                  ，即可自动从离线演示模式切换为真实和风天气数据：
+                  {t.weather.devLine2Prefix}{" "}
+                  <code className="font-mono text-base-content">.env</code>{" "}
+                  {t.weather.devLine2Middle}{" "}
+                  <code className="font-mono text-base-content">pnpm dev</code>
+                  {t.weather.devLine2Suffix}
                 </p>
                 <pre className="m-0 overflow-x-auto rounded-[10px] border border-base-300 bg-base-100 px-3.5 py-3 text-base-content">
-                  <code className="font-mono">{`QWEATHER_API_HOST=https://你的专属前缀.re.qweatherapi.com
-QWEATHER_API_KEY=你的和风天气API_KEY`}</code>
+                  <code className="font-mono">{`QWEATHER_API_HOST=https://your-prefix.re.qweatherapi.com
+QWEATHER_API_KEY=your-qweather-api-key`}</code>
                 </pre>
                 <p className="m-0">
-                  配套接口：<code className="font-mono">GET /api/weather/status</code> ·{" "}
-                  <code className="font-mono">GET /api/weather/cities?q=城市</code> ·{" "}
-                  <code className="font-mono">GET /api/weather?city=城市&amp;refresh=1</code>
+                  {t.weather.devEndpointsPrefix}
+                  <code className="font-mono">GET /api/weather/status</code> ·{" "}
+                  <code className="font-mono">GET /api/weather/cities?q=杭州</code> ·{" "}
+                  <code className="font-mono">GET /api/weather?city=杭州&amp;refresh=1</code>
                 </p>
               </div>
             </details>

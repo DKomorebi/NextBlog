@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { THEME_KEY, LEGACY_THEME_KEY, LIGHT_THEME, DARK_THEME, normalizeTheme } from "@/lib/theme";
+import { useI18n } from "@/components/language-provider";
 
 export function ThemeToggle() {
+  const { t } = useI18n();
   const [dark, setDark] = useState(false),
     [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -84,11 +86,13 @@ export function ThemeToggle() {
       setBusy(false);
     }
   }
+  const label = dark ? t.nav.lightTheme : t.nav.darkTheme;
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-circle shrink-0 text-base-content transition-all duration-300 ease-out max-md:absolute max-md:top-[22px] max-md:right-[22px] max-md:size-9 max-md:min-h-9 max-md:group-data-[scrolled]/header:top-2 max-md:group-data-[scrolled]/header:right-3 [&_svg]:stroke-[1.6]"
-      aria-label={dark ? "切换浅色主题" : "切换深色主题"}
+      className="btn btn-ghost btn-circle size-9 min-h-9 shrink-0 text-base-content transition-all duration-300 ease-out hover:bg-white/50 group-data-[theme=dimo-dark]/theme:hover:bg-base-100/50 md:size-10 md:min-h-10 [&_svg]:stroke-[1.6]"
+      aria-label={label}
+      title={label}
       aria-pressed={dark}
       disabled={busy}
       onClick={toggle}

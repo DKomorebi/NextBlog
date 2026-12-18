@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { HomeHero } from "./home-hero";
 import { ThemeToggle } from "./theme-toggle";
+import { LanguageToggle, useI18n } from "./language-provider";
 import {
   BookOpen,
   Archive,
@@ -39,6 +40,7 @@ import {
   normalizePageNumber,
   safeRedirectTarget,
 } from "@/lib/search-params";
+import { formatLocaleDate } from "@/lib/i18n";
 import { Markdown } from "./markdown-renderer";
 import { MarkdownComposer } from "./markdown-composer";
 
@@ -149,13 +151,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const date = (s: string) =>
-  new Date(s).toLocaleDateString("zh-CN", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
 function ErrorMessage({ message }: { message: string }) {
   return message ? (
     <p
@@ -169,6 +164,7 @@ function ErrorMessage({ message }: { message: string }) {
 
 export function Header() {
   const { session, loading, refresh } = useContext(Context);
+  const { t } = useI18n();
   const [error, setError] = useState("");
   async function logout() {
     try {
@@ -186,39 +182,39 @@ export function Header() {
           className="inline-flex items-baseline gap-2 font-serif text-[27px] tracking-[0.12em] text-base-content no-underline transition-colors duration-300 ease-out hover:text-primary hover:no-underline md:text-[30px] group-data-[scrolled]/header:text-[23px] md:group-data-[scrolled]/header:text-[25px]"
           href="/"
         >
-          <span>滴墨</span>
+          <span>{t.common.brand}</span>
           <span className="font-mono text-xs font-normal tracking-[0.18em] text-muted uppercase">
             dimo
           </span>
         </Link>
         <nav
-          aria-label="主导航"
-          className="flex w-full flex-wrap items-center gap-1 text-sm md:w-auto md:gap-7 md:group-data-[scrolled]/header:gap-3.5"
+          aria-label={t.nav.ariaLabel}
+          className="flex w-full flex-wrap items-center gap-1 text-sm md:w-auto md:gap-5 md:group-data-[scrolled]/header:gap-3"
         >
           <Link href="/" className={navLinkClass}>
             <BookOpen size={16} aria-hidden="true" />
-            文章
+            {t.nav.articles}
           </Link>
           <Link href="/archive" className={navLinkClass}>
             <Archive size={16} aria-hidden="true" />
-            归档
+            {t.nav.archive}
           </Link>
           <Link href="/weather" className={navLinkClass}>
             <CloudSun size={16} aria-hidden="true" />
-            天气
+            {t.nav.weather}
           </Link>
           <Link href="/about" className={navLinkClass}>
             <UserRound size={16} aria-hidden="true" />
-            关于
+            {t.nav.about}
           </Link>
           {session.user?.role === "admin" && (
             <Link href="/admin" className={navLinkClass}>
               <Settings2 size={16} aria-hidden="true" />
-              管理
+              {t.nav.admin}
             </Link>
           )}
           {loading ? (
-            <span>加载中</span>
+            <span className="px-1.5 text-muted">{t.nav.loading}</span>
           ) : session.user ? (
             <>
               <span className="max-w-[110px] truncate">
@@ -229,7 +225,7 @@ export function Header() {
                 onClick={logout}
               >
                 <LogOut size={16} aria-hidden="true" />
-                退出
+                {t.nav.logout}
               </button>
             </>
           ) : (
@@ -238,11 +234,14 @@ export function Header() {
               href="/login"
             >
               <UserRound size={16} aria-hidden="true" />
-              <span className="sm:hidden">登录</span>
-              <span className="hidden sm:inline">登录 / 注册</span>
+              <span className="sm:hidden">{t.nav.loginShort}</span>
+              <span className="hidden sm:inline">{t.nav.loginRegister}</span>
             </Link>
           )}
-          <ThemeToggle />
+          <div className="inline-flex items-center gap-0.5 transition-all duration-300 ease-out max-md:absolute max-md:top-[22px] max-md:right-[18px] max-md:group-data-[scrolled]/header:top-2 max-md:group-data-[scrolled]/header:right-2.5 md:gap-1">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
         </nav>
       </div>
       <ErrorMessage message={error} />
@@ -258,6 +257,7 @@ export function ArticleList({
   manage?: boolean;
 }) {
   const { session, loading } = useContext(Context);
+  const { locale, t } = useI18n();
   const [{ q, category, page: rawPage }, setQuery] = useQueryStates(
     articleListParsers,
     {
@@ -319,12 +319,18 @@ export function ArticleList({
     setCategories([]);
     // 这里没有其他查询参数，第一个参数用问号。
     api<{ name: string }[]>(manage ? "/categories?mine=1" : "/categories")
-      .then((rows) => { if (alive) setCategories(rows); })
-      .catch(() => { if (alive) setCategories([]); });
-    return () => { alive = false; };
+      .then((rows) => {
+        if (alive) setCategories(rows);
+      })
+      .catch(() => {
+        if (alive) setCategories([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [revision, manage, canLoad, accountId]);
   async function remove(a: Article) {
-    if (!confirm(`确定删除「${a.title}」及其评论？`)) return;
+    if (!confirm(t.articles.confirmDelete(a.title))) return;
     try {
       await api("/articles/" + a.id, "DELETE", undefined, session.csrf);
       if (items.length === 1 && page > 1) await setQuery({ page: page - 1 });
@@ -333,12 +339,12 @@ export function ArticleList({
       setError((e as Error).message);
     }
   }
-  if (manage && loading) return <p>正在验证身份…</p>;
+  if (manage && loading) return <p>{t.articles.verifying}</p>;
   if (manage && session.user?.role !== "admin")
     return (
       <section className={panelCardClass}>
-        <h1>仅管理员可管理文章</h1>
-        <Link href="/login">登录账号</Link>
+        <h1>{t.articles.adminOnlyManage}</h1>
+        <Link href="/login">{t.articles.loginAccount}</Link>
       </section>
     );
   return (
@@ -347,18 +353,24 @@ export function ArticleList({
         <HomeHero />
       ) : (
         <section className="pt-10 pb-6 md:pt-[60px] md:pb-[44px]">
-          <h1 className="m-0 mb-6">{manage ? "文章管理" : "文章归档"}</h1>
+          <h1 className="m-0 mb-6">
+            {manage ? t.articles.manageTitle : t.articles.archiveTitle}
+          </h1>
           {manage && (
             <Link className="btn btn-primary font-medium" href="/admin/new">
               <Plus size={17} aria-hidden="true" />
-              写一篇文章
+              {t.articles.writeArticle}
             </Link>
           )}
         </section>
       )}
       <div id="articles" className="mb-5 scroll-mt-36 md:mb-6 md:scroll-mt-28">
         <h2 className="m-0 text-2xl">
-          {manage ? "我的文章" : archive ? "全部文章" : "最新文章"}
+          {manage
+            ? t.articles.myArticles
+            : archive
+              ? t.articles.allArticles
+              : t.articles.latestArticles}
         </h2>
       </div>
       <div className="mb-[30px] flex flex-wrap items-center gap-3.5 md:flex-nowrap">
@@ -368,16 +380,16 @@ export function ArticleList({
             size={18}
             aria-hidden="true"
           />
-          <span className="sr-only">搜索文章</span>
+          <span className="sr-only">{t.articles.searchLabel}</span>
           <input
             className="input m-0 h-[46px] w-full bg-transparent pl-[42px] text-[15px] hover:border-primary/40"
-            placeholder="搜索文章或正文…"
+            placeholder={t.articles.searchPlaceholder}
             value={draftQ}
             onChange={(e) => setDraftQ(e.target.value)}
           />
         </label>
         <label className="block flex-1 text-sm md:flex-none">
-          <span className="sr-only">分类</span>
+          <span className="sr-only">{t.articles.categoryLabel}</span>
           <select
             className="select h-[46px] w-full min-w-[140px] bg-transparent text-[15px] hover:border-primary/40"
             value={category}
@@ -388,7 +400,7 @@ export function ArticleList({
               );
             }}
           >
-            <option value="">全部分类</option>
+            <option value="">{t.articles.allCategories}</option>
             {categories.map((c) => (
               <option key={c.name}>{c.name}</option>
             ))}
@@ -401,16 +413,16 @@ export function ArticleList({
           className="btn btn-ghost btn-sm font-medium"
           onClick={() => setRevision((n) => n + 1)}
         >
-          重新加载
+          {t.articles.reload}
         </button>
       )}
       <p className="sr-only" aria-live="polite">
-        {busy ? "正在翻开书页…" : `${total} 篇文章`}
+        {busy ? t.articles.loadingLive : t.articles.countLive(total)}
       </p>
       {!busy && !error && !items.length && (
         <div className="px-4 py-[60px] text-center">
-          <h2>这里还没有文章</h2>
-          <p className="text-muted">试试其他关键词，或等待下一次更新。</p>
+          <h2>{t.articles.emptyTitle}</h2>
+          <p className="text-muted">{t.articles.emptyDesc}</p>
           <button
             className="btn btn-ghost btn-sm font-medium"
             onClick={() => {
@@ -418,7 +430,7 @@ export function ArticleList({
               void setQuery(null);
             }}
           >
-            清空筛选
+            {t.articles.clearFilters}
           </button>
         </div>
       )}
@@ -442,7 +454,7 @@ export function ArticleList({
                 </span>
                 <time className="inline-flex items-center gap-1.5">
                   <CalendarDays size={13} aria-hidden="true" />
-                  {date(a.createdAt)}
+                  {formatLocaleDate(a.createdAt, locale)}
                 </time>
               </div>
               <h2 className="mt-[18px] mb-3 text-[23px] leading-[1.6] md:text-2xl">
@@ -466,14 +478,14 @@ export function ArticleList({
                       href={`/admin/${a.id}?slug=${encodeURIComponent(a.slug)}`}
                     >
                       <Pencil size={15} aria-hidden="true" />
-                      编辑
+                      {t.articles.edit}
                     </Link>
                     <button
                       className="btn btn-ghost btn-sm font-medium text-error"
                       onClick={() => remove(a)}
                     >
                       <Trash2 size={15} aria-hidden="true" />
-                      删除
+                      {t.articles.delete}
                     </button>
                   </div>
                 </div>
@@ -490,10 +502,10 @@ export function ArticleList({
               void setQuery({ page: Math.max(1, page - 1) }, { history: "push" })
             }
           >
-            上一页
+            {t.articles.prevPage}
           </button>
           <span>
-            第 {page} / {Math.max(1, Math.ceil(total / 10))} 页
+            {t.articles.pageOf(page, Math.max(1, Math.ceil(total / 10)))}
           </span>
           <button
             className="btn btn-ghost btn-sm font-medium"
@@ -502,7 +514,7 @@ export function ArticleList({
               void setQuery({ page: page + 1 }, { history: "push" })
             }
           >
-            下一页
+            {t.articles.nextPage}
           </button>
         </div>
       )}
@@ -518,6 +530,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     error: connection,
     refresh,
   } = useContext(Context);
+  const { t } = useI18n();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -570,7 +583,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     const password = f.get("password");
     // 前端即时提示；后端仍会独立校验，不能仅信任网页。
     if (register && password !== f.get("confirmPassword")) {
-      setError("两次输入的密码不一致，请重新确认");
+      setError(t.auth.passwordMismatch);
       const confirmation = e.currentTarget.elements.namedItem("confirmPassword");
       if (confirmation instanceof HTMLInputElement) confirmation.focus();
       return;
@@ -607,23 +620,24 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   return (
     <section className="card mx-0 my-[25px] max-w-[470px] rounded-[18px] border border-base-300 bg-base-100 p-6 shadow-none md:mx-auto md:mt-[60px] md:mb-[45px] md:p-9">
       <h1 className="my-3 text-[32px]">
-        {register ? "初次见面，欢迎你" : "欢迎回来"}
+        {register ? t.auth.welcomeRegister : t.auth.welcomeLogin}
       </h1>
       <ErrorMessage message={error || connection} />
       {connection && (
         <button className="btn btn-ghost btn-sm font-medium" onClick={refresh}>
-          重新连接
+          {t.auth.reconnect}
         </button>
       )}
       {session.user ? (
         <p>
-          你已登录为 {session.user.username}。<Link href="/">返回首页</Link>
+          {t.auth.loggedInPrefix(session.user.username)}{" "}
+          <Link href="/">{t.common.backHome}</Link>
         </p>
       ) : (
         <form ref={formRef} onSubmit={submit} className="mt-[25px] grid gap-[18px]">
           {register && (
             <label className={fieldLabelClass}>
-              昵称
+              {t.auth.nickname}
               <input
                 className={textInputClass}
                 name="username"
@@ -635,7 +649,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             </label>
           )}
           <label className={fieldLabelClass}>
-            邮箱
+            {t.auth.email}
             <input
               className={textInputClass}
               name="email"
@@ -654,7 +668,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           </label>
           <div>
             <label className={fieldLabelClass}>
-              密码
+              {t.auth.password}
               <input
                 className={textInputClass}
                 name="password"
@@ -666,12 +680,12 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               />
             </label>
             <p className="mt-1.5 mb-0 text-sm text-muted">
-              至少 10 个字符，最多 72 字节。
+              {t.auth.passwordHint}
             </p>
           </div>
           {register && (
             <label className={fieldLabelClass}>
-              确认密码
+              {t.auth.confirmPassword}
               <input
                 className={textInputClass}
                 name="confirmPassword"
@@ -686,11 +700,11 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           {register && (
             <div className="grid gap-3">
               <label className={fieldLabelClass} htmlFor="registration-code">
-                邮箱验证码
+                {t.auth.emailCode}
               </label>
               <div className="flex flex-wrap gap-2">
                 <input
-                className="input h-[46px] min-w-0 flex-1 text-[15px] hover:border-primary/40"
+                  className="input h-[46px] min-w-0 flex-1 text-[15px] hover:border-primary/40"
                   id="registration-code"
                   name="verificationCode"
                   type="text"
@@ -699,7 +713,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
                   pattern="[0-9]{6}"
                   minLength={6}
                   maxLength={6}
-                  placeholder="6 位数字"
+                  placeholder={t.auth.codePlaceholder}
                   aria-describedby="registration-code-notice"
                   required
                 />
@@ -712,10 +726,10 @@ export function AuthForm({ register = false }: { register?: boolean }) {
                   }
                 >
                   {sending
-                    ? "正在发送…"
+                    ? t.auth.sendingCode
                     : remaining > 0
-                      ? `${remaining} 秒后重发`
-                      : "发送验证码"}
+                      ? t.auth.resendIn(remaining)
+                      : t.auth.sendCode}
                 </button>
               </div>
               <p
@@ -723,7 +737,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
                 className="m-0 text-sm text-muted"
                 role="status"
               >
-                {notice || "验证码 5 分钟内有效，请查收收件箱或垃圾邮件。"}
+                {notice || t.auth.codeNoticeDefault}
               </p>
             </div>
           )}
@@ -731,10 +745,14 @@ export function AuthForm({ register = false }: { register?: boolean }) {
             className="btn btn-primary mt-1 w-full font-medium"
             disabled={busy || sending || loading || !session.csrf}
           >
-            {busy ? "请稍候…" : register ? "注册并登录" : "登录"}
+            {busy
+              ? t.auth.pleaseWait
+              : register
+                ? t.auth.submitRegister
+                : t.auth.submitLogin}
           </button>
           <p className="m-0 text-sm">
-            {register ? "已有账号？" : "还没有账号？"}{" "}
+            {register ? t.auth.hasAccount : t.auth.noAccount}{" "}
             <Link
               href={
                 (register ? "/login" : "/register") +
@@ -743,7 +761,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
                   : "")
               }
             >
-              {register ? "去登录" : "创建账号"}
+              {register ? t.auth.goLogin : t.auth.createAccount}
             </Link>
           </p>
         </form>
@@ -753,6 +771,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
 }
 
 export function ArticleReader({ slug }: { slug: string }) {
+  const { locale, t } = useI18n();
   const [article, setArticle] = useState<Article | null>(null),
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0);
@@ -782,8 +801,11 @@ export function ArticleReader({ slug }: { slug: string }) {
   }, [slug, revision]);
   return (
     <div className="mx-auto mt-[25px] max-w-[740px] md:my-[15px]">
-      <Link href="/" className="btn btn-ghost btn-sm -ml-3 font-normal text-muted hover:text-primary">
-        返回文章列表
+      <Link
+        href="/"
+        className="btn btn-ghost btn-sm -ml-3 font-normal text-muted hover:text-primary"
+      >
+        {t.reader.backToList}
       </Link>
       <ErrorMessage message={error} />
       {error && (
@@ -791,17 +813,17 @@ export function ArticleReader({ slug }: { slug: string }) {
           className="btn btn-ghost btn-sm font-medium"
           onClick={() => setRevision((n) => n + 1)}
         >
-          重试
+          {t.reader.retry}
         </button>
       )}
-      {!article && !error && <p>正在打开文章…</p>}
+      {!article && !error && <p>{t.reader.opening}</p>}
       {article && (
         <>
           <article>
             <header className="mb-8 border-b border-base-300 pt-10 pb-[30px]">
               <div className={metaRowClass}>
                 <span className="text-primary">{article.category}</span>
-                <time>{date(article.createdAt)}</time>
+                <time>{formatLocaleDate(article.createdAt, locale)}</time>
               </div>
               <h1 className="my-[18px]">{article.title}</h1>
               <p className="text-muted">{article.excerpt}</p>
@@ -814,9 +836,16 @@ export function ArticleReader({ slug }: { slug: string }) {
       <button
         type="button"
         className={`btn btn-circle fixed right-[clamp(1rem,4vw,3.5rem)] bottom-[clamp(1.25rem,4vw,3rem)] z-40 border border-base-300 bg-white/60 text-primary shadow-[0_9px_28px_#162f251a] backdrop-blur-md transition-[opacity,transform,background-color,border-color] duration-300 ease-out hover:-translate-y-[3px] hover:border-primary/50 hover:bg-white/80 group-data-[theme=dimo-dark]/theme:bg-base-200/70 group-data-[theme=dimo-dark]/theme:hover:bg-base-200/90 ${showBackToTop ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
-        onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
-        aria-label="回到顶部"
-        title="回到顶部"
+        onClick={() =>
+          window.scrollTo({
+            top: 0,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "auto"
+              : "smooth",
+          })
+        }
+        aria-label={t.common.backToTop}
+        title={t.common.backToTop}
         tabIndex={showBackToTop ? 0 : -1}
         aria-hidden={!showBackToTop}
       >
@@ -834,6 +863,7 @@ function Comments({
   articleSlug: string;
 }) {
   const { session } = useContext(Context);
+  const { locale, t } = useI18n();
   const [rawPage, setPage] = useQueryState("cp", commentPageParser);
   const page = normalizePageNumber(rawPage);
   const [items, setItems] = useState<Comment[]>([]),
@@ -881,7 +911,7 @@ function Comments({
     }
   }
   async function remove(id: string) {
-    if (!confirm("确定删除这条评论？")) return;
+    if (!confirm(t.reader.confirmDeleteComment)) return;
     try {
       await api("/comments/" + id, "DELETE", undefined, session.csrf);
       await setPage(1);
@@ -894,13 +924,13 @@ function Comments({
     <section className="mt-[60px] border-t border-base-300 pt-[25px]">
       <h2 className="flex items-center gap-2">
         <MessageCircle size={21} aria-hidden="true" />
-        页边留言 <span className="text-sm text-muted">{total}</span>
+        {t.reader.commentsTitle} <span className="text-sm text-muted">{total}</span>
       </h2>
       <ErrorMessage message={error} />
       {session.user ? (
         <form onSubmit={submit} className="mt-4">
           <label className={fieldLabelClass} htmlFor="comment">
-            以 {session.user.username} 的身份留言
+            {t.reader.commentAs(session.user.username)}
           </label>
           <textarea
             className="textarea mt-[7px] min-h-[110px] w-full text-[15px]"
@@ -909,27 +939,33 @@ function Comments({
             maxLength={2000}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="写下你的想法…"
+            placeholder={t.reader.commentPlaceholder}
           />
           <button
             className="btn btn-primary mt-3 font-medium"
             disabled={busy || !content.trim()}
           >
             <Send size={16} aria-hidden="true" />
-            {busy ? "正在发表…" : "发表留言"}
+            {busy ? t.reader.publishing : t.reader.publishComment}
           </button>
         </form>
       ) : (
         <p className="alert my-[18px] block text-sm shadow-none [&_a]:mx-[3px]">
-          <Link href={`/login?next=${encodeURIComponent("/posts/" + articleSlug)}`}>登录</Link> 后参与讨论，也可以{" "}
-          <Link href={`/register?next=${encodeURIComponent("/posts/" + articleSlug)}`}>注册账号</Link>。
+          <Link href={`/login?next=${encodeURIComponent("/posts/" + articleSlug)}`}>
+            {t.reader.loginPromptLogin}
+          </Link>
+          {t.reader.loginPromptMiddle}
+          <Link href={`/register?next=${encodeURIComponent("/posts/" + articleSlug)}`}>
+            {t.reader.loginPromptRegister}
+          </Link>
+          {t.reader.loginPromptEnd}
         </p>
       )}
       {items.map((c) => (
         <article key={c.id} className="border-b border-base-300 py-[22px]">
           <div className={metaRowClass}>
             <strong className="text-base-content">{c.username}</strong>
-            <time>{date(c.createdAt)}</time>
+            <time>{formatLocaleDate(c.createdAt, locale)}</time>
             {(session.user?.id === c.userId ||
               session.user?.role === "admin") && (
               <button
@@ -937,7 +973,7 @@ function Comments({
                 onClick={() => remove(c.id)}
               >
                 <Trash2 size={15} aria-hidden="true" />
-                删除
+                {t.articles.delete}
               </button>
             )}
           </div>
@@ -945,7 +981,7 @@ function Comments({
         </article>
       ))}
       {!items.length && !error && (
-        <p className="mt-4 text-sm text-muted">还没有留言，来写下第一句吧。</p>
+        <p className="mt-4 text-sm text-muted">{t.reader.emptyComments}</p>
       )}
       {total > 30 && (
         <div className="my-10 flex items-center justify-center gap-5 text-sm">
@@ -954,7 +990,7 @@ function Comments({
             disabled={page === 1}
             onClick={() => void setPage(Math.max(1, page - 1))}
           >
-            上一页
+            {t.articles.prevPage}
           </button>
           <span>
             {page} / {Math.max(1, Math.ceil(total / 30))}
@@ -964,7 +1000,7 @@ function Comments({
             disabled={page * 30 >= total}
             onClick={() => void setPage(page + 1)}
           >
-            下一页
+            {t.articles.nextPage}
           </button>
         </div>
       )}
@@ -982,6 +1018,7 @@ const blank = {
 
 export function Editor({ id }: { id?: string }) {
   const { session, loading } = useContext(Context);
+  const { t } = useI18n();
   const [slug] = useQueryState("slug", parseAsString);
   const router = useRouter();
   const [nextPath] = useQueryState("next", parseAsString);
@@ -1000,12 +1037,12 @@ export function Editor({ id }: { id?: string }) {
     if (loading || session.user?.role !== "admin") return;
     let alive = true;
     if (!slug) {
-      setError("请从管理列表进入编辑");
+      setError(t.editor.enterFromAdmin);
       return;
     }
     api<Article>("/articles/" + encodeURIComponent(slug) + "?mine=1")
       .then((a) => {
-        if (a.id !== id) throw new Error("文章地址不匹配");
+        if (a.id !== id) throw new Error(t.editor.idMismatch);
         if (alive) {
           setForm({
             title: a.title,
@@ -1025,7 +1062,7 @@ export function Editor({ id }: { id?: string }) {
     return () => {
       alive = false;
     };
-  }, [id, slug, loading, session.user?.id, session.user?.role]);
+  }, [id, slug, loading, session.user?.id, session.user?.role, t.editor.enterFromAdmin, t.editor.idMismatch]);
   useEffect(() => {
     const listener = (e: BeforeUnloadEvent) => {
       if (dirty.current) e.preventDefault();
@@ -1040,7 +1077,7 @@ export function Editor({ id }: { id?: string }) {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form.content.trim()) {
-      setError("请先填写文章正文");
+      setError(t.editor.contentRequired);
       return;
     }
     setError("");
@@ -1053,37 +1090,48 @@ export function Editor({ id }: { id?: string }) {
         session.csrf,
       );
       dirty.current = false;
-      router.push("/posts/" + a.slug);
+      router.push(redirectTarget !== "/" ? redirectTarget : "/posts/" + a.slug);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  if (loading) return <p>正在验证身份…</p>;
+  if (loading) return <p>{t.articles.verifying}</p>;
   if (session.user?.role !== "admin")
     return (
       <section className={panelCardClass}>
-        <h1>仅管理员可编辑文章</h1>
-        <Link href="/login">登录账号</Link>
+        <h1>{t.editor.adminOnlyEdit}</h1>
+        <Link href="/login">{t.articles.loginAccount}</Link>
       </section>
     );
   return (
     <div className="mx-auto max-w-[1080px] pb-16">
       <div className="mb-8">
         <div>
-          <Link href="/admin" className="btn btn-ghost btn-sm -ml-2 gap-2 font-normal text-muted">
-            <ArrowLeft size={16} aria-hidden="true" />返回管理列表
+          <Link
+            href="/admin"
+            className="btn btn-ghost btn-sm -ml-2 gap-2 font-normal text-muted"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            {t.editor.backToAdmin}
           </Link>
-          <h1 className="mb-0 mt-5">{id ? "编辑文章" : "写一篇文章"}</h1>
+          <h1 className="mb-0 mt-5">
+            {id ? t.editor.editTitle : t.editor.newTitle}
+          </h1>
         </div>
       </div>
       <ErrorMessage message={error} />
-      {!ready && !error && <p>正在加载文章…</p>}
+      {!ready && !error && <p>{t.editor.loadingArticle}</p>}
       {ready && (
         <form onSubmit={save} className="space-y-6">
           <section className="rounded-[24px] border border-base-300 bg-surface px-5 py-6 shadow-[0_12px_40px_#203b3008] sm:px-8 sm:py-8">
-            <label htmlFor="article-title" className="mb-1 block text-xs tracking-[0.15em] text-muted">文章标题</label>
+            <label
+              htmlFor="article-title"
+              className="mb-1 block text-xs tracking-[0.15em] text-muted"
+            >
+              {t.editor.titleLabel}
+            </label>
             <input
               id="article-title"
               className="w-full border-0 border-b border-base-300 bg-transparent py-3 font-serif text-2xl font-semibold leading-snug outline-none placeholder:text-muted/50 focus:border-primary sm:text-3xl"
@@ -1091,11 +1139,11 @@ export function Editor({ id }: { id?: string }) {
               required
               maxLength={160}
               onChange={(e) => change("title", e.target.value)}
-              placeholder="给这篇文章起个名字"
+              placeholder={t.editor.titlePlaceholder}
             />
             <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2">
               <label className="block text-sm text-muted">
-                分类
+                {t.editor.categoryLabel}
                 <input
                   className="input mt-2 h-11 w-full bg-base-100 text-base-content hover:border-primary/40"
                   value={form.category}
@@ -1105,7 +1153,7 @@ export function Editor({ id }: { id?: string }) {
                 />
               </label>
               <label className="block text-sm text-muted">
-                文章地址
+                {t.editor.slugLabel}
                 <input
                   className="input mt-2 h-11 w-full bg-base-100 font-mono text-sm text-base-content hover:border-primary/40"
                   value={form.slug}
@@ -1118,20 +1166,25 @@ export function Editor({ id }: { id?: string }) {
               </label>
             </div>
             <label className="mt-5 block text-sm text-muted">
-              摘要
+              {t.editor.excerptLabel}
               <textarea
                 className="textarea mt-2 min-h-[88px] w-full bg-base-100 text-[15px] text-base-content hover:border-primary/40"
                 value={form.excerpt}
                 maxLength={500}
                 onChange={(e) => change("excerpt", e.target.value)}
-                placeholder="用一两句话概括文章内容"
+                placeholder={t.editor.excerptPlaceholder}
               />
             </label>
           </section>
-          <MarkdownComposer key={contentRevision} value={form.content} onChange={(value) => change("content", value)} />
+          <MarkdownComposer
+            key={contentRevision}
+            value={form.content}
+            onChange={(value) => change("content", value)}
+          />
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-base-300 pt-5">
             <label className="btn btn-ghost btn-sm gap-2 font-normal text-muted">
-              <Upload size={16} aria-hidden="true" />导入 Markdown
+              <Upload size={16} aria-hidden="true" />
+              {t.editor.importMarkdown}
               <input
                 className="sr-only"
                 type="file"
@@ -1140,7 +1193,7 @@ export function Editor({ id }: { id?: string }) {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   if (file.size > 200000) {
-                    setError("文件不能超过 200KB");
+                    setError(t.editor.fileTooLarge);
                     return;
                   }
                   change("content", await file.text());
@@ -1149,9 +1202,16 @@ export function Editor({ id }: { id?: string }) {
                 }}
               />
             </label>
-            <button className="btn btn-primary min-w-36 gap-2 font-medium" disabled={busy || !session.csrf}>
+            <button
+              className="btn btn-primary min-w-36 gap-2 font-medium"
+              disabled={busy || !session.csrf}
+            >
               <Save size={16} aria-hidden="true" />
-              {busy ? "正在保存…" : id ? "保存修改" : "发布文章"}
+              {busy
+                ? t.editor.saving
+                : id
+                  ? t.editor.saveChanges
+                  : t.editor.publishArticle}
             </button>
           </div>
         </form>

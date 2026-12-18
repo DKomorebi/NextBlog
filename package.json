@@ -20,8 +20,8 @@
     "docker:api:migrate": "docker compose -f compose.api.yaml --env-file .env.docker exec api pnpm db:migrate",
     "docker:fullstack:up": "docker compose -f compose.fullstack.yaml --env-file .env.docker up -d --build",
     "docker:fullstack:down": "docker compose -f compose.fullstack.yaml --env-file .env.docker down",
-    "test:api": "tsx --test server/app.test.ts server/registration.test.ts server/weather.test.ts src/lib/weather-history.test.ts src/lib/search-params.test.ts",
-    "test:weather": "tsx --test server/weather.test.ts src/lib/weather-history.test.ts src/lib/search-params.test.ts"
+    "test:api": "tsx --test server/app.test.ts server/registration.test.ts server/weather.test.ts src/lib/weather-history.test.ts src/lib/search-params.test.ts src/lib/i18n.test.ts",
+    "test:weather": "tsx --test server/weather.test.ts src/lib/weather-history.test.ts src/lib/search-params.test.ts src/lib/i18n.test.ts"
   },
   "dependencies": {
     "@tiptap/extension-image": "^3.35.1",

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Code2, Download, Eye, Images, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
+import { useI18n } from "@/components/language-provider";
 
 let nextDiagramId = 0;
 let renderQueue: Promise<void> = Promise.resolve();
@@ -56,9 +57,9 @@ function renderMermaid(source: string, theme: string): Promise<string> {
   return job;
 }
 
-async function copySvgImage(svg: string) {
+async function copySvgImage(svg: string, unsupportedMsg: string) {
   if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
-    throw new Error("浏览器不支持复制图像");
+    throw new Error(unsupportedMsg);
   }
   await navigator.clipboard.write([
     new ClipboardItem({
@@ -68,6 +69,7 @@ async function copySvgImage(svg: string) {
 }
 
 export function MermaidDiagram({ source }: { source: string }) {
+  const { t } = useI18n();
   const [showSource, setShowSource] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [svg, setSvg] = useState("");
@@ -94,7 +96,7 @@ export function MermaidDiagram({ source }: { source: string }) {
     let active = true;
     const timer = window.setTimeout(() => {
       if (source.length > 20000) {
-        setError("图表源码超过 20,000 字符");
+        setError(t.mermaid.tooLong);
         setSvg("");
         return;
       }
@@ -106,7 +108,7 @@ export function MermaidDiagram({ source }: { source: string }) {
         .catch((cause) => {
           if (active) {
             setSvg("");
-            setError(cause instanceof Error ? cause.message : "图表语法有误");
+            setError(cause instanceof Error ? cause.message : t.mermaid.syntaxError);
           }
         });
     }, 180);
@@ -114,7 +116,7 @@ export function MermaidDiagram({ source }: { source: string }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [source, theme]);
+  }, [source, theme, t.mermaid.tooLong, t.mermaid.syntaxError]);
 
   const downloadSvg = () => {
     if (!svg) return;
@@ -135,60 +137,99 @@ export function MermaidDiagram({ source }: { source: string }) {
             className="btn btn-ghost btn-sm gap-1.5 font-normal"
             onClick={() => setShowSource((current) => !current)}
             aria-pressed={showSource}
-            aria-label={showSource ? "查看图像" : "查看源码"}
+            aria-label={showSource ? t.mermaid.viewImage : t.mermaid.viewSource}
           >
             {showSource ? <Eye size={16} aria-hidden="true" /> : <Code2 size={16} aria-hidden="true" />}
-            {showSource ? "查看图像" : "查看源码"}
+            {showSource ? t.mermaid.viewImage : t.mermaid.viewSource}
           </button>
           <span className="text-xs text-muted">Mermaid</span>
         </div>
         <div className="flex flex-wrap items-center gap-0.5">
           {!showSource && (
             <>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.2) * 10) / 10))} disabled={zoom <= 0.5} aria-label="缩小图像" title="缩小图像">
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.2) * 10) / 10))}
+                disabled={zoom <= 0.5}
+                aria-label={t.mermaid.zoomOut}
+                title={t.mermaid.zoomOut}
+              >
                 <ZoomOut size={15} aria-hidden="true" />
               </button>
               <span className="min-w-10 text-center font-mono text-xs text-muted">{Math.round(zoom * 100)}%</span>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setZoom((value) => Math.min(2.5, Math.round((value + 0.2) * 10) / 10))} disabled={zoom >= 2.5} aria-label="放大图像" title="放大图像">
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => setZoom((value) => Math.min(2.5, Math.round((value + 0.2) * 10) / 10))}
+                disabled={zoom >= 2.5}
+                aria-label={t.mermaid.zoomIn}
+                title={t.mermaid.zoomIn}
+              >
                 <ZoomIn size={15} aria-hidden="true" />
               </button>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="重置缩放" title="重置缩放">
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => setZoom(1)}
+                disabled={zoom === 1}
+                aria-label={t.mermaid.resetZoom}
+                title={t.mermaid.resetZoom}
+              >
                 <RotateCcw size={14} aria-hidden="true" />
               </button>
             </>
           )}
-          <CopyButton value={source} label="复制 Mermaid 源码" />
+          <CopyButton value={source} label={t.mermaid.copySource} />
           <button
             type="button"
             className="btn btn-ghost btn-xs gap-1.5 font-normal"
             onClick={async () => {
               try {
-                await copySvgImage(svg);
+                await copySvgImage(svg, t.mermaid.copyNotSupported);
                 setImageCopyState("done");
               } catch {
                 setImageCopyState("failed");
               }
             }}
             disabled={!svg}
-            aria-label="复制图像"
-            title="复制 SVG 图像"
+            aria-label={t.mermaid.copyImage}
+            title={t.mermaid.copySvgTitle}
           >
             {imageCopyState === "done" ? <Check size={14} aria-hidden="true" /> : <Images size={14} aria-hidden="true" />}
-            <span className="hidden sm:inline">{imageCopyState === "done" ? "已复制" : imageCopyState === "failed" ? "复制失败" : "复制图像"}</span>
+            <span className="hidden sm:inline">
+              {imageCopyState === "done"
+                ? t.common.copied
+                : imageCopyState === "failed"
+                  ? t.common.copyFailed
+                  : t.mermaid.copyImage}
+            </span>
           </button>
-          <button type="button" className="btn btn-ghost btn-xs gap-1.5 font-normal" onClick={downloadSvg} disabled={!svg} aria-label="下载 SVG 图像" title="下载 SVG 图像">
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs gap-1.5 font-normal"
+            onClick={downloadSvg}
+            disabled={!svg}
+            aria-label={t.mermaid.downloadSvgTitle}
+            title={t.mermaid.downloadSvgTitle}
+          >
             <Download size={14} aria-hidden="true" />
-            <span className="hidden sm:inline">下载 SVG</span>
+            <span className="hidden sm:inline">{t.mermaid.downloadSvg}</span>
           </button>
         </div>
       </div>
 
       {showSource ? (
-        <pre className="!m-0 max-h-[65vh] overflow-auto !rounded-none p-5 text-sm leading-7"><code>{source}</code></pre>
+        <pre className="!m-0 max-h-[65vh] overflow-auto !rounded-none p-5 text-sm leading-7">
+          <code>{source}</code>
+        </pre>
       ) : error ? (
-        <div className="p-6 text-sm text-error" role="alert">图表渲染失败：{error}</div>
+        <div className="p-6 text-sm text-error" role="alert">
+          {t.mermaid.renderFailed}
+          {error}
+        </div>
       ) : svg ? (
-        <div className="max-h-[70vh] min-h-[180px] overflow-auto p-4 sm:p-6" aria-label="Mermaid 图表">
+        <div className="max-h-[70vh] min-h-[180px] overflow-auto p-4 sm:p-6" aria-label={t.mermaid.diagramAria}>
           <div
             className="mx-auto [&_svg]:!h-auto [&_svg]:!w-full [&_svg]:!max-w-none"
             style={{ width: `${zoom * 100}%` }}
@@ -196,7 +237,9 @@ export function MermaidDiagram({ source }: { source: string }) {
           />
         </div>
       ) : (
-        <div className="p-6 text-sm text-muted" role="status">正在绘制图表…</div>
+        <div className="p-6 text-sm text-muted" role="status">
+          {t.mermaid.drawing}
+        </div>
       )}
     </figure>
   );
