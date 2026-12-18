@@ -9,6 +9,7 @@ export interface User {
 }
 export interface Article {
   id: string;
+  authorId: string | null;
   slug: string;
   title: string;
   excerpt: string;
@@ -43,6 +44,8 @@ export const ArticleEntity = new EntitySchema<Article>({
   tableName: "articles",
   columns: {
     id,
+    // 留空给尚未确认归属的旧文章。普通查询默认不把作者编号发给读者。
+    authorId: { type: "uuid", nullable: true, select: false },
     slug: { type: String, unique: true },
     title: { type: String },
     excerpt: { type: String },

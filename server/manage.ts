@@ -18,10 +18,17 @@ async function main() {
       if (!result.affected) throw new Error("该邮箱未注册");
       console.log("Admin role granted");
     } else if (command === "seed") {
+      const email = process.argv[3]?.trim().toLowerCase();
+      const author = email
+        ? await db.getRepository(UserEntity).findOneBy({ email, role: "admin" })
+        : null;
+      if (email && !author) throw new Error("请指定已注册的管理员邮箱");
+      if (!author) console.warn("未指定作者，示例仅公开可读，不属于任何管理账号");
       const repo = db.getRepository(ArticleEntity);
       for (const p of posts) {
         if (await repo.existsBy({ slug: p.slug })) continue;
         await repo.save({
+          authorId: author?.id ?? null,
           slug: p.slug,
           title: p.title,
           excerpt: p.excerpt,

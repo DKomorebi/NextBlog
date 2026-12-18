@@ -266,6 +266,9 @@ export function ArticleList({
     },
   );
   const page = normalizePageNumber(rawPage);
+  // 公开页不传 mine，管理页等到身份确认后再查。
+  const canLoad = !manage || (!loading && session.user?.role === "admin");
+  const accountId = manage ? session.user?.id : undefined;
   const [draftQ, setDraftQ] = useState(q);
   const [items, setItems] = useState<Article[]>([]),
     [categories, setCategories] = useState<{ name: string }[]>([]),
@@ -284,10 +287,14 @@ export function ArticleList({
     return () => window.clearTimeout(timer);
   }, [draftQ, q, setQuery]);
   useEffect(() => {
+    if (!canLoad) return;
     let alive = true;
+    const mine = manage ? "&mine=1" : ""; // 前面已经有 ?q=
+    setItems([]);
+    setTotal(0);
     setBusy(true);
     api<{ items: Article[]; total: number }>(
-      `/articles?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&page=${page}`,
+      `/articles?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&page=${page}${mine}`,
     )
       .then((r) => {
         if (alive) {
@@ -305,17 +312,22 @@ export function ArticleList({
     return () => {
       alive = false;
     };
-  }, [q, category, page, revision]);
+  }, [q, category, page, revision, manage, canLoad, accountId]);
   useEffect(() => {
-    api<{ name: string }[]>("/categories")
-      .then(setCategories)
-      .catch(() => {});
-  }, [revision]);
+    if (!canLoad) return;
+    let alive = true;
+    setCategories([]);
+    // 这里没有其他查询参数，第一个参数用问号。
+    api<{ name: string }[]>(manage ? "/categories?mine=1" : "/categories")
+      .then((rows) => { if (alive) setCategories(rows); })
+      .catch(() => { if (alive) setCategories([]); });
+    return () => { alive = false; };
+  }, [revision, manage, canLoad, accountId]);
   async function remove(a: Article) {
     if (!confirm(`确定删除「${a.title}」及其评论？`)) return;
     try {
       await api("/articles/" + a.id, "DELETE", undefined, session.csrf);
-      await setQuery({ page: 1 });
+      if (items.length === 1 && page > 1) await setQuery({ page: page - 1 });
       setRevision((n) => n + 1);
     } catch (e) {
       setError((e as Error).message);
@@ -346,7 +358,7 @@ export function ArticleList({
       )}
       <div id="articles" className="mb-5 scroll-mt-36 md:mb-6 md:scroll-mt-28">
         <h2 className="m-0 text-2xl">
-          {manage ? "所有文章" : archive ? "全部文章" : "最新文章"}
+          {manage ? "我的文章" : archive ? "全部文章" : "最新文章"}
         </h2>
       </div>
       <div className="mb-[30px] flex flex-wrap items-center gap-3.5 md:flex-nowrap">
@@ -982,13 +994,16 @@ export function Editor({ id }: { id?: string }) {
     [contentRevision, setContentRevision] = useState(0);
   const dirty = useRef(false);
   useEffect(() => {
+    if (!id) return; // 新建页不需要加载旧文章
+    setReady(false);
+    setError("");
+    if (loading || session.user?.role !== "admin") return;
     let alive = true;
-    if (!id) return;
     if (!slug) {
       setError("请从管理列表进入编辑");
       return;
     }
-    api<Article>("/articles/" + encodeURIComponent(slug))
+    api<Article>("/articles/" + encodeURIComponent(slug) + "?mine=1")
       .then((a) => {
         if (a.id !== id) throw new Error("文章地址不匹配");
         if (alive) {
@@ -1010,7 +1025,7 @@ export function Editor({ id }: { id?: string }) {
     return () => {
       alive = false;
     };
-  }, [id, slug]);
+  }, [id, slug, loading, session.user?.id, session.user?.role]);
   useEffect(() => {
     const listener = (e: BeforeUnloadEvent) => {
       if (dirty.current) e.preventDefault();
@@ -1064,6 +1079,7 @@ export function Editor({ id }: { id?: string }) {
         </div>
       </div>
       <ErrorMessage message={error} />
+      {!ready && !error && <p>正在加载文章…</p>}
       {ready && (
         <form onSubmit={save} className="space-y-6">
           <section className="rounded-[24px] border border-base-300 bg-surface px-5 py-6 shadow-[0_12px_40px_#203b3008] sm:px-8 sm:py-8">

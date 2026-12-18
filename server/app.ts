@@ -91,7 +91,7 @@ export function createApp(
     createTableIfMissing: false,
   });
   app.disable("x-powered-by");
-  // API 只绑定回环地址，由 Next 同源转发；生产仅信任这一级受控代理。
+  // 生产入口应仅允许受控的同源代理访问，并由它重写转发头。
   if (options.production) app.set("trust proxy", 1);
   app.use(helmet());
   app.use(express.json({ limit: "256kb" }));
@@ -283,7 +283,27 @@ export function createApp(
       res.status(204).end();
     });
   });
-  app.get("/api/articles", async (req, res) => {
+  // 公开请求照旧放行。只有请求个人范围时才需要管理员身份。
+  function checkMine(req: Request, res: Response, next: NextFunction) {
+    if (req.query.mine === undefined) return next();
+    if (req.query.mine !== "1") {
+      res.status(400).json({ message: "mine 只能传 1 或省略" });
+      return;
+    }
+    // 复用已有的 401、403 判断。通过后 req.account 一定存在。
+    return requireAdmin(req, res, next);
+  }
+
+  // 列表和分类共用同一条作者限制，避免两个地方漏改一个。
+  function articleQuery(req: Request) {
+    const qb = db.getRepository(ArticleEntity).createQueryBuilder("a");
+    if (req.query.mine === "1") {
+      qb.andWhere("a.authorId = :authorId", { authorId: req.account!.id });
+    }
+    return qb;
+  }
+
+  app.get("/api/articles", checkMine, async (req, res) => {
     const input = z
       .object({
         q: z.string().max(100).default(""),
@@ -291,7 +311,8 @@ export function createApp(
         page: z.coerce.number().int().min(1).default(1),
       })
       .parse(req.query);
-    const qb = db.getRepository(ArticleEntity).createQueryBuilder("a");
+    // 先限定作者，再沿用下面的关键词、分类和分页。
+    const qb = articleQuery(req);
     if (input.q)
       qb.andWhere(
         "(a.title ILIKE :q OR a.excerpt ILIKE :q OR a.content ILIKE :q)",
@@ -317,11 +338,10 @@ export function createApp(
       .getManyAndCount();
     res.json({ items, total, page: input.page, pageSize: 10 });
   });
-  app.get("/api/categories", async (_req, res) => {
+  app.get("/api/categories", checkMine, async (req, res) => {
+    // 先限定范围再分组，管理页才不会显示别人的分类和篇数。
     res.json(
-      await db
-        .getRepository(ArticleEntity)
-        .createQueryBuilder("a")
+      await articleQuery(req)
         .select("a.category", "name")
         .addSelect("COUNT(*)::int", "count")
         .groupBy("a.category")
@@ -329,10 +349,11 @@ export function createApp(
         .getRawMany(),
     );
   });
-  app.get("/api/articles/:slug", async (req, res) => {
-    const article = await db
-      .getRepository(ArticleEntity)
-      .findOneBy({ slug: String(req.params.slug) });
+  app.get("/api/articles/:slug", checkMine, async (req, res) => {
+    // 公开阅读只匹配 slug。编辑时还要求文章属于当前账号。
+    const article = await articleQuery(req)
+      .andWhere("a.slug = :slug", { slug: String(req.params.slug) })
+      .getOne();
     if (!article) {
       res.status(404).json({ message: "文章不存在" });
       return;
@@ -341,7 +362,14 @@ export function createApp(
   });
   app.post("/api/articles", requireAdmin, async (req, res) => {
     const input = articleInput.parse(req.body);
-    res.status(201).json(await db.getRepository(ArticleEntity).save(input));
+    // 表单只提供内容，作者只能从服务端会话取得。
+    const saved = await db.getRepository(ArticleEntity).save({
+      ...input,
+      authorId: req.account!.id,
+    });
+    // save 返回的对象仍可能带有写入的字段，主动移除。
+    const { authorId: _authorId, ...article } = saved;
+    res.status(201).json(article);
   });
   app.put("/api/articles/:id", requireAdmin, async (req, res) => {
     const id = uuid.parse(req.params.id);
@@ -354,18 +382,32 @@ export function createApp(
       .update()
       .set({ ...input, version: () => "version + 1" })
       .where("id = :id AND version = :version", { id, version })
+      // 追加条件，保留前一行的文章 ID 和版本判断。
+      .andWhere('"authorId" = :authorId', { authorId: req.account!.id })
       .returning("*")
       .execute();
     if (!result.affected) {
-      res.status(409).json({ message: "文章已被修改或删除，请重新加载后编辑" });
+      // 只在更新失败时多查一次，用于区分无权编辑和版本过期。
+      const mine = await db.getRepository(ArticleEntity)
+        .existsBy({ id, authorId: req.account!.id });
+      if (!mine) {
+        res.status(404).json({ message: "文章不存在或无权编辑" });
+        return;
+      }
+      res.status(409).json({ message: "版本已过期，请保留草稿并重新加载" });
       return;
     }
-    res.json(result.raw[0]);
+    // RETURNING * 是原始数据库结果，不受 select: false 限制。
+    const { authorId: _authorId, ...article } = result.raw[0];
+    res.json(article);
   });
   app.delete("/api/articles/:id", requireAdmin, async (req, res) => {
     const result = await db
       .getRepository(ArticleEntity)
-      .delete(uuid.parse(req.params.id));
+      .delete({
+        id: uuid.parse(req.params.id),
+        authorId: req.account!.id, // 两项同时匹配才删除
+      });
     if (!result.affected) {
       res.status(404).json({ message: "文章不存在" });
       return;

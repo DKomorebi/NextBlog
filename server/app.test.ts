@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -5,7 +6,7 @@ import { Client, Pool } from "pg";
 import request from "supertest";
 import { createDatabase } from "./db";
 import { createApp } from "./app";
-import { UserEntity } from "./entities";
+import { ArticleEntity, UserEntity } from "./entities";
 
 test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comments", async () => {
   const base = new URL(process.env.DATABASE_URL!);
@@ -18,6 +19,7 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
   base.pathname = "/" + database;
   const db = await createDatabase(base.toString()).initialize();
   await db.runMigrations();
+  await db.query(readFileSync("server/article-author.sql", "utf8"));
   const origin = "http://localhost:3000";
   const secret = randomBytes(48).toString("hex");
   const codes = new Map<string, string>();
@@ -182,6 +184,72 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
       .set("Origin", origin)
       .set("X-CSRF-Token", otherToken)
       .expect(204);
+    // 保留前面普通用户的拒绝断言，再验证两名管理员之间的边界。
+    const mine = "/api/articles?mine=1";
+    const articles = db.getRepository(ArticleEntity);
+    const readRow = (id: string) => articles.findOneOrFail({
+      where: { id }, select: { authorId: true, title: true, version: true },
+    });
+    const users = db.getRepository(UserEntity);
+    const owner = await users.findOneByOrFail({ email: "reader@example.com" });
+    const second = await users.findOneByOrFail({ email: "other@example.com" });
+    const target = "/api/articles/" + article.slug + "?mine=1";
+    const write = "/api/articles/" + article.id;
+    await anonymous.get(mine).expect(401);
+    await other.get(target).expect(403);
+    await users.update({ id: second.id }, { role: "admin" });
+    const headersA = { Origin: origin, "X-CSRF-Token": token };
+    const headersB = { Origin: origin, "X-CSRF-Token": otherToken };
+    const check = await user.get(target).expect(200);
+    assert.equal(check.body.version, 2);
+    assert.equal(check.body.content, payload.content);
+    assert.equal((await readRow(article.id)).authorId, owner.id);
+    const secondPost = { ...payload, slug: "second-post", category: "其他", content: "唯一词春雪" };
+    await other.post("/api/articles").set(headersB)
+      .send({ ...secondPost, authorId: owner.id }).expect(400);
+    const created = await other.post("/api/articles").set(headersB)
+      .send(secondPost).expect(201);
+    assert.equal((await readRow(created.body.id)).authorId, second.id);
+    await other.get("/api/articles/second-post?mine=1").expect(200);
+    await other.get(target).expect(404);
+    assert.equal(created.body.authorId, undefined);
+    assert.equal(check.body.authorId, undefined);
+    await other.get("/api/articles?mine=2").expect(400);
+    await other.put(write).set(headersB)
+      .send({ ...payload, title: "不应写入", version: 2 }).expect(404);
+    await other.delete(write).set(headersB).expect(404);
+    await user.put(write).set(headersA)
+      .send({ ...payload, authorId: second.id, version: 2 }).expect(400);
+    const saved = await readRow(article.id);
+    assert.equal(saved.title, "已修改");
+    assert.equal(saved.version, 2);
+    assert.equal(saved.authorId, owner.id);
+    assert.equal((await anonymous.get(write + "/comments")).body.total, 1);
+    const publicPost = await anonymous.get("/api/articles/second-post").expect(200);
+    assert.equal(publicPost.body.authorId, undefined);
+    assert.equal((await user.get(mine).query({ q: "唯一词春雪" })).body.total, 0);
+    assert.equal((await other.get(mine).query({ q: "唯一词春雪" })).body.total, 1);
+    assert.equal((await user.get(mine).query({ category: "其他" })).body.total, 0);
+    assert.deepEqual((await user.get("/api/categories?mine=1")).body,
+      [{ name: payload.category, count: 1 }]);
+    await articles.save({ ...payload, slug: "legacy", authorId: null });
+    await anonymous.get("/api/articles/legacy").expect(200);
+    await user.get("/api/articles/legacy?mine=1").expect(404);
+    await other.get("/api/articles/legacy?mine=1").expect(404);
+    const firstPage = await user.get(mine).expect(200);
+    assert.equal(firstPage.body.total, 1);
+    assert.equal(firstPage.body.items[0].id, article.id);
+    assert.equal(firstPage.body.items[0].content, undefined);
+    for (let i = 0; i < 10; i++)
+      await articles.save({ ...payload, slug: "extra-" + i, authorId: owner.id });
+    const page2 = await user.get(mine + "&page=2").expect(200);
+    assert.equal(page2.body.total, 11);
+    assert.equal(page2.body.items.length, 1);
+    assert.equal((await other.get(mine)).body.total, 1);
+    assert.equal((await anonymous.get("/api/articles")).body.total, 13);
+    await other.delete("/api/articles/" + created.body.id).set(headersB).expect(204);
+    await other.get("/api/articles/second-post?mine=1").expect(404);
+
     r = await user.get("/api/auth/session");
     const savedCookie = r.headers["set-cookie"][0].split(";")[0];
     await service.close();
