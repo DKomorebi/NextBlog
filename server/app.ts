@@ -28,6 +28,7 @@ import {
 declare module "express-session" {
   interface SessionData {
     userId?: string;
+    sessionVersion?: number;
     csrf?: string;
   }
 }
@@ -133,11 +134,12 @@ export function createApp(
         return;
       }
     }
-    if (req.session.userId)
-      req.account =
-        (await db
-          .getRepository(UserEntity)
-          .findOneBy({ id: req.session.userId })) ?? undefined;
+    if (req.session.userId) {
+      const account = await db.getRepository(UserEntity).findOneBy({ id: req.session.userId });
+      // 升级前的会话视作版本 0，第一次重置密码后即失效。
+      if (account && account.sessionVersion === (req.session.sessionVersion ?? 0))
+        req.account = account;
+    }
     next();
   });
   const requireUser = (req: Request, res: Response, next: NextFunction) => {
@@ -222,34 +224,44 @@ export function createApp(
       req.session.regenerate((e) => (e ? reject(e) : resolve())),
     );
     req.session.userId = user.id;
+    req.session.sessionVersion = user.sessionVersion;
     req.session.csrf = randomBytes(32).toString("hex");
     await new Promise<void>((resolve, reject) =>
       req.session.save((e) => (e ? reject(e) : resolve())),
     );
   }
-  app.post("/api/auth/register/code", rateLimit({
+  const mailLimit = rateLimit({
     windowMs: 60 * 60 * 1000,
     limit: 10,
     standardHeaders: "draft-7",
     legacyHeaders: false,
     message: { message: "验证码发送过于频繁，请稍后重试" },
-  }), async (req, res) => {
+  });
+  app.post("/api/auth/register/code", mailLimit, async (req, res) => {
     const { email } = credentials.pick({ email: true }).strict().parse(req.body);
     await registration.sendCode(email);
     res.json({ message: "若邮箱尚未注册，验证码将发送到该邮箱，5 分钟内有效；已有账号请直接登录。", retryAfter: 60 });
   });
+  app.post("/api/auth/reset-password/code", mailLimit, async (req, res) => {
+    const { email } = credentials.pick({ email: true }).strict().parse(req.body);
+    await registration.sendResetCode(email);
+    res.json({ message: "若邮箱已注册，重置验证码将发送至该邮箱，5 分钟内有效。", retryAfter: 60 });
+  });
+
+  const verifiedCredentials = credentials.extend({
+    confirmPassword: z.string().min(10).max(72),
+    verificationCode: z.string().regex(/^\d{6}$/, "请输入 6 位邮箱验证码"),
+  }).strict();
+  const matchPasswords = (v: {password: string; confirmPassword: string}) => v.password === v.confirmPassword;
+  const mismatch = { message: "两次输入的密码不一致", path: ["confirmPassword"] };
+  app.post("/api/auth/reset-password", authLimit, async (req, res) => {
+    const input = verifiedCredentials.refine(matchPasswords, mismatch).parse(req.body);
+    await registration.resetPassword(input);
+    res.status(204).end();
+  });
   app.post("/api/auth/register", authLimit, async (req, res) => {
-    const input = credentials
-      .extend({
-        username: z.string().trim().min(2).max(40),
-        confirmPassword: z.string().min(10).max(72),
-        verificationCode: z.string().regex(/^\d{6}$/, "请输入 6 位邮箱验证码"),
-      })
-      .strict()
-      .refine((v) => v.password === v.confirmPassword, {
-        message: "两次输入的密码不一致", path: ["confirmPassword"],
-      })
-      .parse(req.body);
+    const input = verifiedCredentials.extend({ username: z.string().trim().min(2).max(40) })
+      .refine(matchPasswords, mismatch).parse(req.body);
     const user = await registration.register(input);
     await loginSession(req, user);
     res.status(201).json({ user: publicUser(user), csrf: req.session.csrf });

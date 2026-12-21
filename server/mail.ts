@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 
-export type RegistrationMailer = (email: string, code: string) => Promise<void>;
+export type RegistrationMailer = (email: string, code: string, purpose?: "registration" | "reset") => Promise<void>;
 
 // 没有 SMTP 配置时不伪造成功，也不向浏览器或日志泄露验证码。
 export function createRegistrationMailer(
@@ -23,12 +23,13 @@ export function createRegistrationMailer(
     disableFileAccess: true,
     disableUrlAccess: true,
   });
-  return async (email, code) => {
+  return async (email, code, purpose = "registration") => {
+    const action = purpose === "reset" ? "重置密码" : "注册";
     const result = await transport.sendMail({
       from: env.SMTP_FROM,
       to: email,
-      subject: "滴墨 · 注册邮箱验证码",
-      text: `你的注册验证码是：${code}\n\n5 分钟内有效，仅可使用一次。请勿向他人提供验证码。\n如果不是你本人操作，请忽略此邮件。`,
+      subject: `滴墨 · ${action}验证码`,
+      text: `你的${action}验证码是：${code}\n\n5 分钟内有效，仅可使用一次。请勿向他人提供验证码。\n如果不是你本人操作，请忽略此邮件。`,
     });
     if (!result.accepted.length || result.rejected.length)
       throw new Error("SMTP recipient rejected");

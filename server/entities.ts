@@ -4,6 +4,7 @@ export interface User {
   username: string;
   email: string;
   passwordHash: string;
+  sessionVersion: number;
   role: "user" | "admin";
   createdAt: Date;
 }
@@ -35,6 +36,7 @@ export const UserEntity = new EntitySchema<User>({
     username: { type: String, length: 40 },
     email: { type: String, unique: true },
     passwordHash: { type: String },
+    sessionVersion: { type: Number, default: 0 },
     role: { type: String, default: "user" },
     createdAt: { type: "timestamptz", createDate: true },
   },

@@ -123,3 +123,88 @@ test("registration: email ownership, expiry, replay, limits, concurrency and SMT
     await controller.end();
   }
 });
+
+test("password reset: isolated code, expiry, single use, old sessions revoked, new login", async () => {
+  const base = new URL(process.env.DATABASE_URL!);
+  const database = "reset_test_" + randomBytes(6).toString("hex");
+  base.pathname = "/postgres";
+  const controller = new Client({ connectionString: base.toString() });
+  await controller.connect();
+  await controller.query(`CREATE DATABASE "${database}"`);
+  base.pathname = "/" + database;
+  const db = await createDatabase(base.toString()).initialize();
+  let at = Date.now();
+  const now = () => new Date(at);
+  const origin = "http://localhost:3000";
+  const email = "writer@example.com";
+  const messages: { email: string; code: string; purpose?: string }[] = [];
+  const service = createApp(db, {
+    secret: randomBytes(48).toString("hex"), origin, now,
+    mailer: async (email, code, purpose) => { messages.push({ email, code, purpose }); },
+    pool: new Pool({ connectionString: base.toString() }),
+  });
+  try {
+    await db.runMigrations();
+    const client = async () => {
+      const agent = request.agent(service.app);
+      const session = async () => (await agent.get("/api/auth/session")).body;
+      const csrf = (await session()).csrf;
+      const post = (path: string, body: object) => agent.post("/api/auth/" + path)
+        .set("Origin", origin).set("X-CSRF-Token", csrf).send(body);
+      return { post, session };
+    };
+    const a = await client(), b = await client(), guest = await client();
+    const password = "Previous-test-password";
+    const next = "Updated-test-password";
+    const reset = (verificationCode: string, confirmPassword = next) =>
+      guest.post("reset-password", { email, verificationCode, password: next, confirmPassword });
+    const send = () => guest.post("reset-password/code", { email });
+    const delivered = async () => {
+      for (let i = 0; i < 100; i++) {
+        const [row] = await db.query("SELECT digest FROM password_reset_codes WHERE email=$1", [email]);
+        if (row?.digest) return messages[messages.length - 1].code;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      throw new Error("No reset code");
+    };
+    await a.post("register/code", { email }).expect(200);
+    const signup = messages[0].code;
+    await a.post("register", { email, username: "测试作者", password, confirmPassword: password,
+      verificationCode: signup }).expect(201);
+    await b.post("login", { email, password }).expect(200);
+    await reset(signup).expect(400);
+    await request(service.app).post("/api/auth/reset-password/code").send({ email }).expect(403);
+    const absent = await guest.post("reset-password/code", { email: "unknown@example.com" }).expect(200);
+    const sent = await send().expect(200);
+    assert.deepEqual(sent.body, absent.body);
+    await send().expect(429);
+    const first = await delivered();
+    assert.equal(messages[1].purpose, "reset");
+    assert.ok(messages.every(m => m.email === email));
+    await reset(first, "Mismatching-password").expect(400);
+    at += 301000;
+    await reset(first).expect(400);
+    await send().expect(200);
+    const second = await delivered();
+    for (let i = 0; i < 5; i++) await reset(second === "000000" ? "111111" : "000000").expect(400);
+    await reset(second).expect(400);
+    assert.equal((await b.session()).user.email, email);
+    at += 61000;
+    await send().expect(200);
+    const valid = await delivered();
+    const results = await Promise.all([reset(valid), reset(valid)]);
+    assert.deepEqual(results.map(r => r.status).sort(), [204, 400]);
+    await reset(valid).expect(400);
+    assert.equal((await a.session()).user, null);
+    assert.equal((await b.session()).user, null);
+    assert.equal((await guest.session()).user, null);
+    await guest.post("login", { email, password }).expect(401);
+    await guest.post("login", { email, password: next }).expect(200);
+    assert.equal((await guest.session()).user.email, email);
+  } finally {
+    await service.close();
+    await db.destroy();
+    await controller.query(`DROP DATABASE "${database}"`);
+    await controller.end();
+  }
+});

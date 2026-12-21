@@ -27,7 +27,9 @@ pnpm db:migrate
 pnpm dev
 ```
 
-注册邮件需要在 `.env` 配置 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASS`、`SMTP_FROM`，详见 [注册与邮箱验证](docs/07-注册与邮箱验证.md)。缺少配置时发送接口会明确报错，不会跳过邮箱验证。旧账号仍可正常登录。
+忘记密码入口位于登录页的 [忘记密码](http://localhost:3000/forgot-password)。重置验证码与注册验证码分开保存，验证通过后旧会话全部失效，请使用新密码登录。已有数据库也可直接执行 [server/password-reset.sql](server/password-reset.sql)（需已建 registration_codes）。
+
+注册和重置邮件需要在 `.env` 配置 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASS`、`SMTP_FROM`，详见 [注册与邮箱验证](docs/07-注册与邮箱验证.md)。缺少配置时发送接口会明确报错，不会跳过邮箱验证。旧账号仍可正常登录。
 
 访问 http://localhost:3000 。Express 监听 127.0.0.1:4000，通过 Next.js 同源代理访问。若 3000 已被之前的开发服务占用，先关闭自己启动的旧服务再运行。
 

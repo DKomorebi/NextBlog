@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "NextBlog API",
-    "version": "2026-11-30",
+    "version": "2026-12-21",
     "description": "对应当前Express源码；认证使用Session Cookie，不使用Bearer JWT。写请求需同源Origin及匿名/已登录Session对应的CSRF。"
   },
   "servers": [
@@ -1173,6 +1173,185 @@
           }
         ]
       }
+    },
+    "/auth/reset-password/code": {
+      "post": {
+        "operationId": "sendPasswordResetCode",
+        "summary": "请求密码重置验证码",
+        "description": "注册和重置共用每 IP 每小时 10 次。重置每邮箱至少间隔 60 秒，每小时最多 5 次。仅已注册邮箱接收邮件，受理响应一致。",
+        "tags": [
+          "认证"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrf": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "频率超限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "邮件未配置或发送失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入格式、字段或验证码错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin/CSRF错误或无权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON请求体超过256kb",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "operationId": "resetPassword",
+        "summary": "通过邮箱验证码重置密码",
+        "description": "验证码 5 分钟内有效，错 5 次失效。成功后撤销该账号旧会话，需重新登录。",
+        "tags": [
+          "认证"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrf": []
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "服务异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "频率超限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入格式、字段或验证码错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin/CSRF错误或无权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "JSON请求体超过256kb",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "已重置密码，无响应体"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1180,7 +1359,7 @@
       "sessionCookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "fieldnotes.sid",
+        "name": "dimo.sid",
         "description": "浏览器自动携带；可为匿名Session，是否需要登录见各操作。"
       },
       "csrf": {
@@ -1695,6 +1874,39 @@
           "page",
           "pageSize"
         ]
+      },
+      "PasswordReset": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 255
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 72,
+            "description": "额外限制 UTF-8 最多72字节；不会 trim 密码"
+          },
+          "confirmPassword": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 72,
+            "description": "必须和password完全相等"
+          },
+          "verificationCode": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "confirmPassword",
+          "verificationCode"
+        ],
+        "additionalProperties": false
       }
     }
   }

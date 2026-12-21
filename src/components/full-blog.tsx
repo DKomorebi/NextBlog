@@ -522,7 +522,9 @@ export function ArticleList({
   );
 }
 
-export function AuthForm({ register = false }: { register?: boolean }) {
+export function AuthForm({ register = false, reset = false }: { register?: boolean; reset?: boolean }) {
+  const verify = register || reset;
+  const [done, setDone] = useState(false);
   const {
     session,
     setSession,
@@ -540,14 +542,14 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   const sendingRef = useRef(false);
   const retryAt = useRef(0);
   useEffect(() => {
-    if (!register) return;
+    if (!verify) return;
     const timer = window.setInterval(() => {
       setRemaining(
         Math.max(0, Math.ceil((retryAt.current - Date.now()) / 1000)),
       );
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [register]);
+  }, [verify]);
   const router = useRouter();
   const [nextPath] = useQueryState("next", parseAsString);
   const redirectTarget = safeRedirectTarget(nextPath);
@@ -561,14 +563,14 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     setNotice("");
     try {
       const result = await api<{ message: string; retryAfter: number }>(
-        "/auth/register/code",
+        reset ? "/auth/reset-password/code" : "/auth/register/code",
         "POST",
         { email: email.value },
         session.csrf,
       );
       retryAt.current = Date.now() + result.retryAfter * 1000;
       setRemaining(result.retryAfter);
-      setNotice(result.message);
+      setNotice(reset ? t.auth.resetNotice : result.message);
     } catch (e) {
       setError((e as Error).message);
       await refresh();
@@ -582,7 +584,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     const f = new FormData(e.currentTarget);
     const password = f.get("password");
     // 前端即时提示；后端仍会独立校验，不能仅信任网页。
-    if (register && password !== f.get("confirmPassword")) {
+    if (verify && password !== f.get("confirmPassword")) {
       setError(t.auth.passwordMismatch);
       const confirmation = e.currentTarget.elements.namedItem("confirmPassword");
       if (confirmation instanceof HTMLInputElement) confirmation.focus();
@@ -591,6 +593,16 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     setError("");
     setBusy(true);
     try {
+      if (reset) {
+        await api<void>("/auth/reset-password", "POST", {
+          email: f.get("email"), password,
+          confirmPassword: f.get("confirmPassword"),
+          verificationCode: f.get("verificationCode"),
+        }, session.csrf);
+        setDone(true);
+        await refresh();
+        return;
+      }
       setSession(
         await api<Session>(
           "/auth/" + (register ? "register" : "login"),
@@ -617,10 +629,11 @@ export function AuthForm({ register = false }: { register?: boolean }) {
       setBusy(false);
     }
   }
+  const suffix = redirectTarget === "/" ? "" : "?next=" + encodeURIComponent(redirectTarget);
   return (
     <section className="card mx-0 my-[25px] max-w-[470px] rounded-[18px] border border-base-300 bg-base-100 p-6 shadow-none md:mx-auto md:mt-[60px] md:mb-[45px] md:p-9">
       <h1 className="my-3 text-[32px]">
-        {register ? t.auth.welcomeRegister : t.auth.welcomeLogin}
+        {reset ? t.auth.resetTitle : register ? t.auth.welcomeRegister : t.auth.welcomeLogin}
       </h1>
       <ErrorMessage message={error || connection} />
       {connection && (
@@ -628,13 +641,19 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           {t.auth.reconnect}
         </button>
       )}
-      {session.user ? (
+      {done ? (
+        <div className="grid gap-4">
+          <p role="status">{t.auth.resetSuccess}</p>
+          <Link className="btn btn-primary" href={"/login" + suffix}>{t.auth.goLogin}</Link>
+        </div>
+      ) : session.user ? (
         <p>
           {t.auth.loggedInPrefix(session.user.username)}{" "}
           <Link href="/">{t.common.backHome}</Link>
         </p>
       ) : (
         <form ref={formRef} onSubmit={submit} className="mt-[25px] grid gap-[18px]">
+          {reset && <p className="m-0 text-sm text-muted">{t.auth.resetIntro}</p>}
           {register && (
             <label className={fieldLabelClass}>
               {t.auth.nickname}
@@ -668,14 +687,14 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           </label>
           <div>
             <label className={fieldLabelClass}>
-              {t.auth.password}
+              {reset ? t.auth.newPassword : t.auth.password}
               <input
                 className={textInputClass}
                 name="password"
                 type="password"
                 minLength={10}
                 maxLength={72}
-                autoComplete={register ? "new-password" : "current-password"}
+                autoComplete={verify ? "new-password" : "current-password"}
                 required
               />
             </label>
@@ -683,7 +702,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               {t.auth.passwordHint}
             </p>
           </div>
-          {register && (
+          {verify && (
             <label className={fieldLabelClass}>
               {t.auth.confirmPassword}
               <input
@@ -697,7 +716,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               />
             </label>
           )}
-          {register && (
+          {verify && (
             <div className="grid gap-3">
               <label className={fieldLabelClass} htmlFor="registration-code">
                 {t.auth.emailCode}
@@ -747,23 +766,23 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           >
             {busy
               ? t.auth.pleaseWait
-              : register
+              : reset ? t.auth.resetSubmit : register
                 ? t.auth.submitRegister
                 : t.auth.submitLogin}
           </button>
-          <p className="m-0 text-sm">
-            {register ? t.auth.hasAccount : t.auth.noAccount}{" "}
-            <Link
-              href={
-                (register ? "/login" : "/register") +
-                (redirectTarget !== "/"
-                  ? `?next=${encodeURIComponent(redirectTarget)}`
-                  : "")
-              }
-            >
-              {register ? t.auth.goLogin : t.auth.createAccount}
-            </Link>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              {verify ? t.auth.hasAccount : t.auth.noAccount}{" "}
+              <Link className="link link-hover" href={(verify ? "/login" : "/register") + suffix}>
+                {verify ? t.auth.goLogin : t.auth.createAccount}
+              </Link>
+            </span>
+            {!verify && (
+              <Link className="btn btn-ghost btn-sm" href={"/forgot-password" + suffix}>
+                {t.auth.forgot}
+              </Link>
+            )}
+          </div>
         </form>
       )}
     </section>
