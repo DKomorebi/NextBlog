@@ -62,6 +62,8 @@ pnpm build
 
 ## 文档
 
+- **[培训成果与学习状态汇报 PPT（零代码领导汇报版）](docs/培训成果与学习状态汇报-领导汇报版.pptx)**：按“个人感受/总结 → 培训成果总览 → 问题/解决问题 → 必要能力学习情况（含日语） → 学习目标”五章节制作，内置项目实拍截图与每页口述备注。
+
 - **[接口文档三种写法教程与契约归档](docs/api-docs/00-guide.md)**：包含 15 个接口完整 [OpenAPI JSON](docs/api-docs/openapi.json)、[教学版 YAML](docs/api-docs/openapi.yaml)、[Markdown 接口手册](docs/api-docs/markdown-api-handbook.md) 及 3 套本地可同源访问页面（启动 `pnpm dev` 后访问 `http://localhost:3000/api-docs/`）。
 
 - **[和风天气接入与天气页面说明](docs/08-和风天气接入与页面说明.md)**：后端 BFF 代理、`.env` 专属 API Host / `X-QW-Api-Key` 配置、缓存与错误码映射及测试命令。
