@@ -35,7 +35,7 @@ export function ThemeToggle() {
     };
   }, []);
   async function toggle(event: MouseEvent<HTMLButtonElement>) {
-    if (inFlight.current) return;
+    if (inFlight.current || document.documentElement.dataset.transition) return;
     const root = document.documentElement;
     const next = root.dataset.theme === DARK_THEME ? LIGHT_THEME : DARK_THEME;
     const apply = () => {
@@ -60,6 +60,7 @@ export function ThemeToggle() {
       Math.max(y, innerHeight - y),
     );
     inFlight.current = true;
+    root.dataset.transition = "theme";
     setBusy(true);
     try {
       const transition = document.startViewTransition(apply);
@@ -82,6 +83,7 @@ export function ThemeToggle() {
     } catch {
       apply();
     } finally {
+      delete root.dataset.transition;
       inFlight.current = false;
       setBusy(false);
     }
@@ -90,7 +92,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-circle size-9 min-h-9 shrink-0 text-base-content transition-all duration-300 ease-out hover:bg-white/50 group-data-[theme=dimo-dark]/theme:hover:bg-base-100/50 md:size-10 md:min-h-10 [&_svg]:stroke-[1.6]"
+      className="btn btn-ghost btn-circle size-9 min-h-9 shrink-0 text-base-content transition-[color,background-color,transform,opacity] duration-300 ease-out hover:bg-white/50 group-data-[theme=dimo-dark]/theme:hover:bg-base-100/50 md:size-10 md:min-h-10 [&_svg]:stroke-[1.6]"
       aria-label={label}
       title={label}
       aria-pressed={dark}

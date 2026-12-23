@@ -95,6 +95,23 @@ export function formatLocaleWeekday(ymd: string, index: number, locale: Locale):
   return table[d.getDay()] ?? ymd;
 }
 
+export interface LocaleTransitionOrigin {
+  x: number;
+  y: number;
+}
+
+export function resolveLocaleTransitionOrigin(
+  origin: Partial<LocaleTransitionOrigin> | null | undefined,
+  viewport: { width: number; height: number },
+): LocaleTransitionOrigin {
+  const fallbackX = Math.round(Math.max(0, viewport.width) / 2);
+  const fallbackY = Math.round(Math.max(0, viewport.height) / 2);
+  if (!origin) return { x: fallbackX, y: fallbackY };
+  const x = typeof origin.x === "number" && Number.isFinite(origin.x) ? Math.round(origin.x) : fallbackX;
+  const y = typeof origin.y === "number" && Number.isFinite(origin.y) ? Math.round(origin.y) : fallbackY;
+  return { x, y };
+}
+
 export const HOT_CITY_ITEMS: ReadonlyArray<{ query: string; zh: string; ja: string }> = [
   { query: "杭州", zh: "杭州", ja: "杭州" },
   { query: "北京", zh: "北京", ja: "北京" },
@@ -131,6 +148,10 @@ const zhMessages = {
     logout: "退出",
     switchToJa: "切换为日语（日本語）",
     switchToZh: "切换为中文",
+    localeGlyph: "文",
+    localePair: "和  ―  漢",
+    localeName: "简体中文",
+    localeNotice: "界面语言已切换为中文",
     lightTheme: "切换浅色主题",
     darkTheme: "切换深色主题",
   },
@@ -397,6 +418,10 @@ const jaMessages: Messages = {
     logout: "ログアウト",
     switchToJa: "日本語に切り替え",
     switchToZh: "中国語（簡体字）に切り替え",
+    localeGlyph: "日",
+    localePair: "漢  ―  和",
+    localeName: "日本語",
+    localeNotice: "表示言語を日本語に切り替えました",
     lightTheme: "ライトテーマに切り替え",
     darkTheme: "ダークテーマに切り替え",
   },

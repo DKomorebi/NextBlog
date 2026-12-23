@@ -238,17 +238,142 @@
   }
 }
 
-/* 主题切换圆形扩散 View Transition */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* 主题切换圆形扩散 View Transition（与语言切换命名空间隔离） */
+html:not([data-transition="locale"])::view-transition-old(root),
+html:not([data-transition="locale"])::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-::view-transition-old(root) {
+html:not([data-transition="locale"])::view-transition-old(root) {
   z-index: 1;
 }
-::view-transition-new(root) {
+html:not([data-transition="locale"])::view-transition-new(root) {
   z-index: 2;
+}
+
+/* 语言切换：底层全页柔焦化墨交替 + 顶层全屏水墨宣纸画卷 */
+html[data-transition="locale"]::view-transition {
+  background-color: var(--color-base-100);
+}
+html[data-transition="locale"]::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: dimo-locale-old 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+html[data-transition="locale"]::view-transition-new(root) {
+  z-index: 2;
+  mix-blend-mode: normal;
+  animation: dimo-locale-new 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-transition="locale"]::view-transition-group(locale-curtain) {
+  z-index: 30;
+  animation: none;
+}
+html[data-transition="locale"]::view-transition-old(locale-curtain) {
+  display: none;
+}
+html[data-transition="locale"]::view-transition-new(locale-curtain) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes dimo-locale-old {
+  from {
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  to {
+    transform: translateY(-6px) scale(0.994);
+    filter: blur(5px);
+  }
+}
+
+@keyframes dimo-locale-new {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(1.006);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes dimo-curtain-veil {
+  0% {
+    opacity: 0;
+    clip-path: circle(22px at var(--locale-x, 50%) var(--locale-y, 50%));
+  }
+  36% {
+    opacity: 1;
+    clip-path: circle(145vmax at var(--locale-x, 50%) var(--locale-y, 50%));
+  }
+  62% {
+    opacity: 0.92;
+    clip-path: circle(150vmax at var(--locale-x, 50%) var(--locale-y, 50%));
+  }
+  100% {
+    opacity: 0;
+    clip-path: circle(155vmax at var(--locale-x, 50%) var(--locale-y, 50%));
+  }
+}
+
+@keyframes dimo-curtain-seal {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+    filter: blur(6px);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  64% {
+    opacity: 1;
+    transform: translateY(0) scale(1.015);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.04);
+    filter: blur(6px);
+  }
+}
+
+@keyframes dimo-curtain-glyph {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.locale-curtain-veil {
+  background: radial-gradient(
+    circle at var(--locale-x, 50%) var(--locale-y, 50%),
+    color-mix(in srgb, var(--color-primary) 20%, var(--color-base-100) 86%) 0%,
+    color-mix(in srgb, var(--color-base-100) 80%, transparent) 52%,
+    color-mix(in srgb, var(--color-base-100) 56%, transparent) 100%
+  );
+  animation: dimo-curtain-veil 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.locale-curtain-seal {
+  animation: dimo-curtain-seal 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.locale-curtain-glyph {
+  animation: dimo-curtain-glyph 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

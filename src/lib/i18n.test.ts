@@ -8,6 +8,7 @@ import {
   getMessages,
   normalizeLocale,
   readStoredLocale,
+  resolveLocaleTransitionOrigin,
   toHtmlLang,
   writeStoredLocale,
 } from "./i18n";
@@ -79,4 +80,24 @@ test("i18n: 中日双语词典分组结构与动态插值函数一一对齐", ()
 
   assert.equal(getMessages("zh").articles.pageOf(2, 5), "第 2 / 5 页");
   assert.equal(getMessages("ja").articles.pageOf(2, 5), "2 / 5 ページ");
+});
+
+test("i18n: 语言切换过渡坐标归一化与全屏水墨字印词条完备", () => {
+  assert.deepEqual(
+    resolveLocaleTransitionOrigin({ x: 980.4, y: 41.8 }, { width: 1280, height: 720 }),
+    { x: 980, y: 42 },
+  );
+  assert.deepEqual(
+    resolveLocaleTransitionOrigin(undefined, { width: 1280, height: 720 }),
+    { x: 640, y: 360 },
+  );
+  assert.deepEqual(
+    resolveLocaleTransitionOrigin({ x: Number.NaN, y: undefined }, { width: 1000, height: 600 }),
+    { x: 500, y: 300 },
+  );
+
+  assert.equal(getMessages("zh").nav.localeGlyph, "文");
+  assert.equal(getMessages("ja").nav.localeGlyph, "日");
+  assert.equal(getMessages("zh").nav.localeName, "简体中文");
+  assert.equal(getMessages("ja").nav.localeName, "日本語");
 });
