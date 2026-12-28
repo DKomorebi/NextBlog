@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "dev:web": "next dev --webpack",
     "dev:api": "tsx watch server/index.ts",
+    "check:session": "tsx server/check-session.ts",
     "start": "concurrently -k \"pnpm start:api\" \"pnpm start:web\"",
     "start:api": "tsx server/production.ts",
     "start:web": "next start",

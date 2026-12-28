@@ -50,7 +50,11 @@ type User = {
   email: string;
   role: "user" | "admin";
 };
-type Session = { user: User | null; csrf: string };
+type Session = {
+  user: User | null;
+  csrf: string;
+  sessionState?: "new" | "resumed" | "unrecognized" | "https-required";
+};
 type Article = {
   id: string;
   slug: string;
@@ -581,15 +585,24 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
   const router = useRouter();
   const [nextPath] = useQueryState("next", parseAsString);
   const redirectTarget = safeRedirectTarget(nextPath);
+  function sessionFailure(current: Session) {
+    switch (current.sessionState) {
+      case "https-required": return t.auth.httpsRequired;
+      case "new": return t.auth.noCookie;
+      case "unrecognized": return t.auth.unknownSession;
+      default: return t.auth.cookieUnavailable;
+    }
+  }
   // 其他标签页登录、退出或会话过期后，表单里的旧令牌不再对应当前 Cookie。
   // 先核实当前会话，只提交一次密码或验证码，避免自动重发邮件。
   async function currentGuestSession() {
     let current = await api<Session>("/auth/session");
+    if (current.sessionState === "https-required") throw new Error(t.auth.httpsRequired);
     if (!current.user && current.csrf !== session.csrf) {
       // 令牌刚发生变化时再确认一次，区分会话轮换和 Cookie 无法保存。
       const confirmed = await api<Session>("/auth/session");
       if (!confirmed.user && confirmed.csrf !== current.csrf)
-        throw new Error(t.auth.cookieUnavailable);
+        throw new Error(t.auth.beforeLogin + sessionFailure(confirmed));
       current = confirmed;
     }
     setSession(current);
@@ -677,7 +690,7 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
       // 只有浏览器带回新 Cookie 后，才确认登录成功。
       const confirmed = await api<Session>("/auth/session");
       setSession(confirmed);
-      if (!confirmed.user) throw new Error(t.auth.cookieUnavailable);
+      if (!confirmed.user) throw new Error(t.auth.afterLogin + sessionFailure(confirmed));
       if (confirmed.user.id !== signedIn.user?.id) throw new Error(t.auth.alreadySignedIn);
       router.replace(redirectTarget);
     } catch (e) {

@@ -34,6 +34,11 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
     const anonymous = request.agent(service.app);
     let r = await anonymous.get("/api/auth/session").expect(200);
     const csrf = r.body.csrf;
+    assert.equal(r.body.sessionState, "new");
+    assert.equal((await anonymous.get("/api/auth/session")).body.sessionState, "resumed");
+    const missing = await request(service.app).get("/api/auth/session").expect(200);
+    assert.equal(missing.body.sessionState, "new");
+    assert.notEqual(missing.body.csrf, csrf);
     assert.match(r.headers["set-cookie"][0], /HttpOnly/);
     assert.match(r.headers["set-cookie"][0], /SameSite=Lax/);
     const payload = {
@@ -306,6 +311,8 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
       null,
     );
     const login = request.agent(service.app);
+    const expired = await request(service.app).get("/api/auth/session").set("Cookie", savedCookie);
+    assert.equal(expired.body.sessionState, "unrecognized");
     const loginCsrf = (await login.get("/api/auth/session")).body.csrf;
     await login
       .post("/api/auth/login")
@@ -333,6 +340,18 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
     assert.equal(guest.body.csrf, confirmed.body.csrf);
     await signIn(confirmed.body.csrf).expect(200);
     assert.equal((await login.get("/api/auth/session")).body.user.email, "reader@example.com");
+    await service.close();
+    service = createApp(db, {
+      secret, origin, production: true,
+      pool: new Pool({ connectionString: base.toString() }),
+    });
+    const http = await request(service.app).get("/api/auth/session").expect(200);
+    assert.equal(http.body.sessionState, "https-required");
+    assert.equal(http.headers["set-cookie"], undefined);
+    const https = await request(service.app).get("/api/auth/session")
+      .set("X-Forwarded-Proto", "https").expect(200);
+    assert.equal(https.body.sessionState, "new");
+    assert.match(https.headers["set-cookie"][0], /; Secure/);
   } finally {
     await service.close();
     await db.destroy();

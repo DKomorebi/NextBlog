@@ -40,6 +40,24 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
+## 局域网登录排查
+
+假设开发机地址是 `192.168.1.20`，将下面的示例 IP 换成实际地址。更新开发机的 `.env` 后重启 `pnpm dev`。
+
+```dotenv
+APP_ORIGIN=http://localhost:3000,http://192.168.1.20:3000
+API_ORIGIN=http://127.0.0.1:4000
+```
+
+在项目目录另开终端，分别检查两个入口。
+
+```powershell
+pnpm check:session http://localhost:3000
+pnpm check:session http://192.168.1.20:3000
+```
+
+自检只发送两次匿名会话请求。两次检查都通过但 Edge 仍登录失败时，在 Edge 的网络面板查看连续两次 `/api/auth/session` 请求。检查首次响应是否设置了 `dimo.sid`，下次请求是否带回它，以及浏览器给出的阻止原因。不要分享 Cookie 值、请求头截图或令牌。生产服务使用 HTTPS，检查代理是否正确传递协议。
+
 ## 成为管理员
 
 先在网页注册自己的账号，然后在项目终端执行：

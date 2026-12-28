@@ -215,8 +215,16 @@ export function createApp(
     );
   });
   app.get("/api/auth/session", (req, res) => {
+    // 必须在生成令牌之前判断是否恢复了旧会话。只返回状态，不暴露会话 ID。
+    const receivedCookie = req.headers.cookie?.split(";").some(
+      (part) => part.trimStart().startsWith("dimo.sid="),
+    );
+    const sessionState = options.production && !req.secure ? "https-required"
+      : req.session.csrf ? "resumed"
+      : receivedCookie ? "unrecognized" : "new";
     req.session.csrf ??= randomBytes(32).toString("hex");
     res.json({
+      sessionState,
       user: req.account ? publicUser(req.account) : null,
       csrf: req.session.csrf,
     });
