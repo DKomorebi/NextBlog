@@ -253,9 +253,10 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
     r = await user.get("/api/auth/session");
     const savedCookie = r.headers["set-cookie"][0].split(";")[0];
     await service.close();
+    const lanOrigin = "http://192.168.1.20:3000";
     service = createApp(db, {
       secret,
-      origin,
+      origin: `${origin}, ${lanOrigin}/`,
       pool: new Pool({ connectionString: base.toString() }),
     });
     r = await request(service.app)
@@ -281,8 +282,20 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
     await request(service.app)
       .post("/api/auth/logout")
       .set("Cookie", savedCookie)
-      .set("Origin", origin)
+      .set("Origin", "http://192.168.1.20:3001")
       .set("X-CSRF-Token", token)
+      .expect(403);
+    await request(service.app)
+      .post("/api/auth/logout")
+      .set("Cookie", savedCookie)
+      .set("Origin", lanOrigin)
+      .expect(403);
+    await request(service.app)
+      .post("/api/auth/logout")
+      .set("Cookie", savedCookie)
+      .set("Origin", lanOrigin)
+      .set("X-CSRF-Token", token)
+      .expect("Set-Cookie", /dimo\.sid=;/)
       .expect(204);
     assert.equal(
       (

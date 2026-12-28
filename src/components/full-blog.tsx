@@ -131,13 +131,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ user: null, csrf: "" }),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  // 首次访问还没有 Cookie。并发初始化可能创建两条会话，令牌和 Cookie 会错配。
+  const pendingSession = useRef<Promise<Session> | null>(null);
   async function refresh() {
     try {
-      setSession(await api<Session>("/auth/session"));
+      pendingSession.current ??= api<Session>("/auth/session");
+      setSession(await pendingSession.current);
       setError("");
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      pendingSession.current = null;
       setLoading(false);
     }
   }
@@ -163,16 +167,31 @@ function ErrorMessage({ message }: { message: string }) {
 }
 
 export function Header() {
-  const { session, loading, refresh } = useContext(Context);
+  const { session, loading, refresh, setSession } = useContext(Context);
   const { t } = useI18n();
   const [error, setError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setError("");
     try {
-      await api("/auth/logout", "POST", undefined, session.csrf);
+      // 同一站点的标签页共享 Cookie，但页面保存的令牌可能已经过期。
+      const current = await api<Session>("/auth/session");
+      if (current.user?.id !== session.user?.id) {
+        setSession(current);
+        // 其他标签页已退出，或者切换了账号。不要误退新账号。
+        if (current.user) setError(t.nav.accountChanged);
+        return;
+      }
+      await api("/auth/logout", "POST", undefined, current.csrf);
+      // 已收到 204。即使获取匿名令牌失败，也不再显示旧账号。
+      setSession({ user: null, csrf: "" });
       await refresh();
-      setError("");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setLoggingOut(false);
     }
   }
   return (
@@ -223,6 +242,7 @@ export function Header() {
               <button
                 className="btn btn-ghost btn-sm font-medium"
                 onClick={logout}
+                disabled={loggingOut}
               >
                 <LogOut size={16} aria-hidden="true" />
                 {t.nav.logout}

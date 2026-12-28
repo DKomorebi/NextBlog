@@ -12,6 +12,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import type { DataSource } from "typeorm";
+import { appOrigins } from "./origins";
 import { createRegistration, RegistrationError } from "./registration";
 import type { RegistrationMailer } from "./mail";
 import {
@@ -80,6 +81,7 @@ export function createApp(
 ) {
   if (options.secret.length < 32)
     throw new Error("SESSION_SECRET 至少需要 32 个字符");
+  const allowedOrigins = new Set(appOrigins(options.origin));
   const app = express();
   const registration = createRegistration(db, options.secret, options.mailer, options.now);
   const weather = options.weather ?? createWeatherService({ now: options.now });
@@ -119,7 +121,7 @@ export function createApp(
   );
   app.use("/api", async (req, res, next) => {
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-      if (req.get("origin") !== options.origin) {
+      if (!allowedOrigins.has(req.get("origin") ?? "")) {
         res.status(403).json({ message: "请求来源不被允许" });
         return;
       }

@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { appOrigins } from "./server/origins";
 
 const nextConfig: NextConfig = {
   distDir: ".next-fullstack",
+  allowedDevOrigins: appOrigins(process.env.APP_ORIGIN).map(
+    (origin) => new URL(origin).hostname,
+  ),
   async rewrites() {
     return [
       {
