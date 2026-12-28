@@ -107,7 +107,11 @@ async function api<T>(
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (r.status === 204) return undefined as T;
-  const data = await r.json().catch(() => ({ message: "服务响应异常" }));
+  const data = await r.json().catch(() => {
+    throw new Error(`服务响应异常（HTTP ${r.status}）`);
+  });
+  if (path === "/auth/session" && r.ok && !data?.csrf)
+    throw new Error("未能获取登录会话，请重新连接。");
   if (!r.ok)
     throw new Error(data.details?.join("；") || data.message || "请求失败");
   return data;
@@ -559,6 +563,10 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
   const [notice, setNotice] = useState("");
   const [remaining, setRemaining] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const authErrorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error && !busy) authErrorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error, busy]);
   const sendingRef = useRef(false);
   const retryAt = useRef(0);
   useEffect(() => {
@@ -585,7 +593,10 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
       current = confirmed;
     }
     setSession(current);
-    return current.user ? null : current;
+    if (!current.user) return current;
+    // 其他标签页已登录时明确提示，不能把已有会话当成本次密码验证成功。
+    setError(t.auth.alreadySignedIn);
+    return null;
   }
   async function sendCode() {
     if (sendingRef.current || Date.now() < retryAt.current) return;
@@ -619,6 +630,12 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const password = f.get("password");
+    // 自动填充时浏览器可能跳过 minlength 校验。
+    if (typeof password !== "string" || password.length < 10 ||
+        new TextEncoder().encode(password).length > 72) {
+      setError(t.auth.invalidPasswordLength);
+      return;
+    }
     // 前端即时提示；后端仍会独立校验，不能仅信任网页。
     if (verify && password !== f.get("confirmPassword")) {
       setError(t.auth.passwordMismatch);
@@ -641,28 +658,31 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
         await refresh();
         return;
       }
-      setSession(
-        await api<Session>(
-          "/auth/" + (register ? "register" : "login"),
-          "POST",
-          {
-            email: f.get("email"),
-            password,
-            ...(register
-              ? {
-                  username: f.get("username"),
-                  confirmPassword: f.get("confirmPassword"),
-                  verificationCode: f.get("verificationCode"),
-                }
-              : {}),
-          },
-          guest.csrf,
-        ),
+      const signedIn = await api<Session>(
+        register ? "/auth/register" : "/auth/login",
+        "POST",
+        {
+          email: f.get("email"),
+          password,
+          ...(register
+            ? {
+                username: f.get("username"),
+                confirmPassword: f.get("confirmPassword"),
+                verificationCode: f.get("verificationCode"),
+              }
+            : {}),
+        },
+        guest.csrf,
       );
-      router.push(redirectTarget);
+      // 只有浏览器带回新 Cookie 后，才确认登录成功。
+      const confirmed = await api<Session>("/auth/session");
+      setSession(confirmed);
+      if (!confirmed.user) throw new Error(t.auth.cookieUnavailable);
+      if (confirmed.user.id !== signedIn.user?.id) throw new Error(t.auth.alreadySignedIn);
+      router.replace(redirectTarget);
     } catch (e) {
-      setError((e as Error).message);
-      await refresh();
+      // 下次提交会重新获取会话，失败时直接保留提示和表单。
+      setError((e as Error).message || t.auth.submitFailed);
     } finally {
       setBusy(false);
     }
@@ -673,7 +693,7 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
       <h1 className="my-3 text-[32px]">
         {reset ? t.auth.resetTitle : register ? t.auth.welcomeRegister : t.auth.welcomeLogin}
       </h1>
-      <ErrorMessage message={error || connection} />
+      <ErrorMessage message={session.user || done ? error || connection : connection} />
       {connection && (
         <button className="btn btn-ghost btn-sm font-medium" onClick={refresh}>
           {t.auth.reconnect}
@@ -690,7 +710,17 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
           <Link href="/">{t.common.backHome}</Link>
         </p>
       ) : (
-        <form ref={formRef} onSubmit={submit} className="mt-[25px] grid gap-[18px]">
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          onInvalid={(event) => {
+            const field = event.target;
+            if (field instanceof HTMLInputElement)
+              setError(field.name === "password" && field.validity.tooShort
+                ? t.auth.invalidPasswordLength : field.validationMessage);
+          }}
+          className="mt-[25px] grid gap-[18px]"
+        >
           {reset && <p className="m-0 text-sm text-muted">{t.auth.resetIntro}</p>}
           {register && (
             <label className={fieldLabelClass}>
@@ -798,7 +828,13 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
               </p>
             </div>
           )}
+          {error && (
+            <p ref={authErrorRef} role="alert" className="m-0 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm font-medium text-base-content">
+              {error}
+            </p>
+          )}
           <button
+            type="submit"
             className="btn btn-primary mt-1 w-full font-medium"
             disabled={busy || sending || loading || !session.csrf}
           >
