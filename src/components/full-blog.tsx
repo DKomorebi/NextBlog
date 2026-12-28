@@ -573,6 +573,20 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
   const router = useRouter();
   const [nextPath] = useQueryState("next", parseAsString);
   const redirectTarget = safeRedirectTarget(nextPath);
+  // 其他标签页登录、退出或会话过期后，表单里的旧令牌不再对应当前 Cookie。
+  // 先核实当前会话，只提交一次密码或验证码，避免自动重发邮件。
+  async function currentGuestSession() {
+    let current = await api<Session>("/auth/session");
+    if (!current.user && current.csrf !== session.csrf) {
+      // 令牌刚发生变化时再确认一次，区分会话轮换和 Cookie 无法保存。
+      const confirmed = await api<Session>("/auth/session");
+      if (!confirmed.user && confirmed.csrf !== current.csrf)
+        throw new Error(t.auth.cookieUnavailable);
+      current = confirmed;
+    }
+    setSession(current);
+    return current.user ? null : current;
+  }
   async function sendCode() {
     if (sendingRef.current || Date.now() < retryAt.current) return;
     const email = formRef.current?.elements.namedItem("email");
@@ -582,11 +596,13 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
     setError("");
     setNotice("");
     try {
+      const guest = await currentGuestSession();
+      if (!guest) return;
       const result = await api<{ message: string; retryAfter: number }>(
         reset ? "/auth/reset-password/code" : "/auth/register/code",
         "POST",
         { email: email.value },
-        session.csrf,
+        guest.csrf,
       );
       retryAt.current = Date.now() + result.retryAfter * 1000;
       setRemaining(result.retryAfter);
@@ -613,12 +629,14 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
     setError("");
     setBusy(true);
     try {
+      const guest = await currentGuestSession();
+      if (!guest) return;
       if (reset) {
         await api<void>("/auth/reset-password", "POST", {
           email: f.get("email"), password,
           confirmPassword: f.get("confirmPassword"),
           verificationCode: f.get("verificationCode"),
-        }, session.csrf);
+        }, guest.csrf);
         setDone(true);
         await refresh();
         return;
@@ -638,7 +656,7 @@ export function AuthForm({ register = false, reset = false }: { register?: boole
                 }
               : {}),
           },
-          session.csrf,
+          guest.csrf,
         ),
       );
       router.push(redirectTarget);

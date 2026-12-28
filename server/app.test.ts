@@ -319,6 +319,20 @@ test("PostgreSQL integration: authentication, session, CSRF, RBAC, CRUD and comm
       .set("X-CSRF-Token", loginCsrf)
       .send({ email: "reader@example.com", password: "Testing-password-123" })
       .expect(200);
+
+    // 同浏览器的另一个登录页仍保留上次的匿名令牌。
+    const active = await login.get("/api/auth/session").expect(200);
+    await login.post("/api/auth/logout")
+      .set("Origin", lanOrigin).set("X-CSRF-Token", active.body.csrf).expect(204);
+    const signIn = (token: string) => login.post("/api/auth/login")
+      .set("Origin", lanOrigin).set("X-CSRF-Token", token)
+      .send({ email: "reader@example.com", password: "Testing-password-123" });
+    await signIn(loginCsrf).expect(403);
+    const guest = await login.get("/api/auth/session").expect(200);
+    const confirmed = await login.get("/api/auth/session").expect(200);
+    assert.equal(guest.body.csrf, confirmed.body.csrf);
+    await signIn(confirmed.body.csrf).expect(200);
+    assert.equal((await login.get("/api/auth/session")).body.user.email, "reader@example.com");
   } finally {
     await service.close();
     await db.destroy();
