@@ -31,7 +31,7 @@ pnpm dev
 
 注册和重置邮件需要在 `.env` 配置 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASS`、`SMTP_FROM`，详见 [注册与邮箱验证](docs/07-注册与邮箱验证.md)。缺少配置时发送接口会明确报错，不会跳过邮箱验证。旧账号仍可正常登录。
 
-访问 http://localhost:3000 。Express 监听 127.0.0.1:4000，通过 Next.js 同源代理访问。若 3000 已被之前的开发服务占用，先关闭自己启动的旧服务再运行。
+访问 http://localhost:3000 。`pnpm dev` 强制使用开发模式，Next.js 将 /api 转发到本次启动的本机 Express。默认端口 4000，可用 API_PORT 指定。端口被占用时自动选择空闲端口，实际地址见启动日志。若要单独连接已有的 API_ORIGIN，请使用 `pnpm dev:web`。若 3000 已被之前的开发服务占用，先关闭自己启动的旧服务再运行。
 
 首次在其他电脑配置时，先参考 `.env.example` 创建 `.env` 和数据库，再运行：
 

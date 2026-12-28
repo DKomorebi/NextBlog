@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -k \"pnpm dev:api\" \"pnpm dev:web\"",
+    "dev": "node server/dev.mjs",
     "build": "next build --webpack",
     "typecheck": "tsc --noEmit",
     "dev:web": "next dev --webpack",
-    "dev:api": "tsx watch server/index.ts",
+    "dev:api": "tsx watch server/development.ts",
     "check:session": "tsx server/check-session.ts",
     "start": "concurrently -k \"pnpm start:api\" \"pnpm start:web\"",
     "start:api": "tsx server/production.ts",
